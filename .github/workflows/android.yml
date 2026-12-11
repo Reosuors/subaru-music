@@ -1,0 +1,148 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version"
+        required: true
+        default: "v1.0.0"
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      # The GitHub runner image already includes the Android SDK (platforms,
+      # build-tools, accepted licences), so no SDK setup step is needed.
+      - name: Show Android SDK contents
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "20"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install dependencies
+        timeout-minutes: 10
+        run: npm ci --no-audit --no-fund --fetch-retries=3 --fetch-retry-mintimeout=10000 --fetch-retry-maxtimeout=60000
+      # The android/ project is generated here in CI (not committed to the repo),
+      # so the repo stays text-only. Capacitor reads appId/appName from
+      # capacitor.config.json.
+      - name: Generate Android project
+        run: npx cap add android
+      - run: npx cap sync android
+      # Native code (foreground playback service + media notification +
+      # home-screen widget + file-picker import) lives in native/android/
+      # and is copied into the generated project here.
+      - name: Inject native playback service, widget and plugin
+        run: |
+          cp -r native/android/java/com android/app/src/main/java/
+          cp -r native/android/res/layout native/android/res/drawable native/android/res/xml android/app/src/main/res/
+          python3 - <<'PY'
+          import pathlib, re
+          # --- AndroidManifest: permissions, service, widget receiver ---
+          p = pathlib.Path('android/app/src/main/AndroidManifest.xml')
+          s = p.read_text()
+          perms = [
+              'android.permission.INTERNET',
+              'android.permission.POST_NOTIFICATIONS',
+              'android.permission.FOREGROUND_SERVICE',
+              'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
+              'android.permission.WAKE_LOCK',
+          ]
+          add = ''.join(
+              f'    <uses-permission android:name="{x}" />\n'
+              for x in perms if x not in s)
+          if add:
+              s = s.replace('<application', add + '    <application', 1)
+          components = '''
+              <service
+                  android:name=".PlaybackService"
+                  android:exported="false"
+                  android:foregroundServiceType="mediaPlayback" />
+              <receiver
+                  android:name=".SubaruWidgetProvider"
+                  android:exported="true"
+                  android:label="Subaru Music">
+                  <intent-filter>
+                      <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                  </intent-filter>
+                  <meta-data
+                      android:name="android.appwidget.provider"
+                      android:resource="@xml/subaru_widget_info" />
+              </receiver>
+          '''
+          if 'PlaybackService' not in s:
+              s = s.replace('</application>', components + '    </application>', 1)
+          p.write_text(s)
+          assert 'PlaybackService' in p.read_text(), 'service injection failed'
+          assert 'SubaruWidgetProvider' in p.read_text(), 'widget injection failed'
+          # --- MainActivity: register the Capacitor plugin ---
+          ma = pathlib.Path(
+              'android/app/src/main/java/com/reosuors/subarumusic/MainActivity.java')
+          src = ma.read_text()
+          if 'SubaruNativePlugin' not in src:
+              if 'onCreate' in src:
+                  src = re.sub(r'(super\.onCreate\([^;]*\);)',
+                               r'registerPlugin(SubaruNativePlugin.class);\n        \1',
+                               src, count=1)
+              else:
+                  src = src.replace(
+                      'public class MainActivity extends BridgeActivity {',
+                      'public class MainActivity extends BridgeActivity {\n'
+                      '    @Override\n'
+                      '    public void onCreate(android.os.Bundle savedInstanceState) {\n'
+                      '        registerPlugin(SubaruNativePlugin.class);\n'
+                      '        super.onCreate(savedInstanceState);\n'
+                      '    }\n', 1)
+              ma.write_text(src)
+          assert 'registerPlugin(SubaruNativePlugin.class)' in ma.read_text(), \
+              'plugin registration failed'
+          print('Native injection OK')
+          print(ma.read_text())
+          PY
+      - name: Apply custom icon and splash
+        run: |
+          base64 -d assets/icon.png.b64 > /tmp/icon.png
+          base64 -d assets/splash-port.png.b64 > /tmp/splash-port.png
+          base64 -d assets/splash-land.png.b64 > /tmp/splash-land.png
+          RES=android/app/src/main/res
+          # Remove adaptive-icon XMLs so the custom PNG icon is used on all devices
+          rm -f $RES/mipmap-anydpi-v26/ic_launcher.xml $RES/mipmap-anydpi-v26/ic_launcher_round.xml
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            cp /tmp/icon.png $RES/mipmap-$d/ic_launcher.png
+            cp /tmp/icon.png $RES/mipmap-$d/ic_launcher_round.png
+            cp /tmp/icon.png $RES/mipmap-$d/ic_launcher_foreground.png
+          done
+          cp /tmp/splash-port.png $RES/drawable/splash.png
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            cp /tmp/splash-port.png $RES/drawable-port-$d/splash.png
+            cp /tmp/splash-land.png $RES/drawable-land-$d/splash.png
+          done
+      - run: ./android/gradlew -p android assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.version || 'v1.0.0' }}
+          name: Subaru Music ${{ inputs.version || 'v1.0.0' }}
+          files: android/app/build/outputs/apk/debug/app-debug.apk
