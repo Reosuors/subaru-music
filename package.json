@@ -1,0 +1,15 @@
+{
+  "name": "subaru-music-apk",
+  "version": "1.0.0",
+  "description": "Subaru Music — offline music & video player with background playback, media notification, widget and synced lyrics (Capacitor)",
+  "main": "index.js",
+  "scripts": { "test": "node tests/test_id3_lyrics.js" },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@capacitor/android": "6.2.4",
+    "@capacitor/cli": "6.2.4",
+    "@capacitor/core": "6.2.4"
+  }
+}
