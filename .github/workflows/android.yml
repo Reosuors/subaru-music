@@ -6,7 +6,7 @@ on:
       version:
         description: "Release version"
         required: true
-        default: "v1.0.0"
+        default: "v1.1.0"
   push:
     branches:
       - main
@@ -65,10 +65,20 @@ jobs:
               'android.permission.FOREGROUND_SERVICE',
               'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
               'android.permission.WAKE_LOCK',
+              # device scan (Android 13+ granular media permissions)
+              'android.permission.READ_MEDIA_AUDIO',
+              'android.permission.READ_MEDIA_VIDEO',
+              # floating synced-lyrics overlay
+              'android.permission.SYSTEM_ALERT_WINDOW',
           ]
           add = ''.join(
               f'    <uses-permission android:name="{x}" />\n'
               for x in perms if x not in s)
+          # pre-Android-13 storage permission for the device scan
+          if 'READ_EXTERNAL_STORAGE' not in s:
+              add += ('    <uses-permission '
+                      'android:name="android.permission.READ_EXTERNAL_STORAGE" '
+                      'android:maxSdkVersion="32" />\n')
           if add:
               s = s.replace('<application', add + '    <application', 1)
           components = '''
@@ -91,8 +101,35 @@ jobs:
           if 'PlaybackService' not in s:
               s = s.replace('</application>', components + '    </application>', 1)
           p.write_text(s)
+          # --- MainActivity: "Open with" intent filters for audio/video ---
+          if 'android.intent.action.VIEW' not in s:
+              filters = ''
+              for mime in ('audio/*', 'video/*'):
+                  filters += f'''
+              <intent-filter>
+                  <action android:name="android.intent.action.VIEW" />
+                  <category android:name="android.intent.category.DEFAULT" />
+                  <data android:scheme="content" />
+                  <data android:scheme="file" />
+                  <data android:mimeType="{mime}" />
+              </intent-filter>
+              <intent-filter>
+                  <action android:name="android.intent.action.SEND" />
+                  <category android:name="android.intent.category.DEFAULT" />
+                  <data android:mimeType="{mime}" />
+              </intent-filter>'''
+              # first </activity> is MainActivity in the Capacitor template
+              assert '</activity>' in s, 'no activity found for intent filters'
+              s = s.replace('</activity>', filters + '\n        </activity>', 1)
+              p.write_text(s)
           assert 'PlaybackService' in p.read_text(), 'service injection failed'
           assert 'SubaruWidgetProvider' in p.read_text(), 'widget injection failed'
+          final = p.read_text()
+          for needle in ('READ_MEDIA_AUDIO', 'READ_MEDIA_VIDEO',
+                         'READ_EXTERNAL_STORAGE', 'SYSTEM_ALERT_WINDOW',
+                         'android.intent.action.VIEW',
+                         'android.intent.action.SEND', 'audio/*', 'video/*'):
+              assert needle in final, f'manifest injection missing {needle}'
           # --- MainActivity: register the Capacitor plugin ---
           ma = pathlib.Path(
               'android/app/src/main/java/com/reosuors/subarumusic/MainActivity.java')
@@ -143,6 +180,6 @@ jobs:
       - name: Create release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.version || 'v1.0.0' }}
-          name: Subaru Music ${{ inputs.version || 'v1.0.0' }}
+          tag_name: ${{ inputs.version || 'v1.1.0' }}
+          name: Subaru Music ${{ inputs.version || 'v1.1.0' }}
           files: android/app/build/outputs/apk/debug/app-debug.apk
