@@ -17,8 +17,170 @@
 </header>
 
 <main id="screens">
-  <!-- HOME -->
+  <!-- HOME: suggestions, not the player -->
   <section id="screen-home" class="screen active">
+    <div id="hero">
+      <div id="heroShade"></div>
+      <img id="heroLogo" src="img/logo.png" alt="Subaru Music">
+      <div id="heroText">
+        <div id="heroCrown">♛</div>
+        <div id="heroTitle">Subaru<br><span>Music</span></div>
+        <div id="heroQuote">"Keep going..."<br><small>— Subaru Natsuki</small></div>
+      </div>
+    </div>
+
+    <button id="shufflePlayBtn" class="shufflePlay">🔀 <span data-i18n="shufflePlay">Shuffle play</span>
+      <span class="shuffleSub" data-i18n="shufflePlaySub">Random songs from your whole library</span>
+    </button>
+
+    <div class="sectionHead"><span data-i18n="yourLibrary">Your Library</span>
+      <button class="seeAll" data-goto="library"><span data-i18n="seeAll">See All</span> →</button>
+    </div>
+    <div id="libTiles">
+      <button class="libTile" data-tile="songs"><span class="tileIcon">♫</span>
+        <span class="tileName" data-i18n="songsTile">Songs</span><span class="tileCount" id="tileSongs"></span></button>
+      <button class="libTile" data-tile="albums"><span class="tileIcon">💿</span>
+        <span class="tileName" data-i18n="albums">Albums</span><span class="tileCount" id="tileAlbums"></span></button>
+      <button class="libTile" data-tile="artists"><span class="tileIcon">🎤</span>
+        <span class="tileName" data-i18n="artists">Artists</span><span class="tileCount" id="tileArtists"></span></button>
+      <button class="libTile" data-tile="playlists"><span class="tileIcon">☰</span>
+        <span class="tileName" data-i18n="playlists">Playlists</span><span class="tileCount" id="tilePlaylists"></span></button>
+    </div>
+
+    <div id="homeEmpty" class="glassCard empty hidden">
+      <div class="emptyMoon">☾</div>
+      <p data-i18n="emptyHome">Your library is empty. Scan your phone to find every song on it.</p>
+      <button id="scanHomeBtn" class="chip accent">🔍 <span data-i18n="scanDevice">Scan device</span></button>
+    </div>
+
+    <div class="homeSection" id="secForYou">
+      <div class="sectionHead"><span>✨ <span data-i18n="forYou">For you</span></span>
+        <button class="seeAll" id="refreshSuggestBtn">↻</button></div>
+      <div id="forYouList" class="trackList"></div>
+    </div>
+    <div class="homeSection" id="secRecent">
+      <div class="sectionHead"><span>◷ <span data-i18n="recentlyPlayed">Recently Played</span></span>
+        <button class="seeAll" data-goto="library"><span data-i18n="seeAll">See All</span> →</button></div>
+      <div id="homeRecentList" class="trackList"></div>
+    </div>
+    <div class="homeSection" id="secMost">
+      <div class="sectionHead"><span>🔥 <span data-i18n="mostPlayed">Most Played</span></span></div>
+      <div id="homeMostList" class="trackList"></div>
+    </div>
+    <div class="homeSection" id="secFav">
+      <div class="sectionHead"><span>♥ <span data-i18n="favourites">Favourites</span></span></div>
+      <div id="homeFavList" class="trackList"></div>
+    </div>
+  </section>
+
+  <!-- LIBRARY -->
+  <section id="screen-library" class="screen">
+    <div class="glassCard">
+      <div class="cardHead"><span>♫ <span data-i18n="library">Library</span></span></div>
+      <div class="headActions">
+        <button id="scanMusicBtn" class="chip accent">🔍 <span data-i18n="scanDevice">Scan device</span></button>
+        <button id="shufflePlayLibBtn" class="chip">🔀 <span data-i18n="shufflePlay">Shuffle play</span></button>
+        <button id="importMusicBtn" class="chip">＋ <span data-i18n="importMusic">Import music</span></button>
+      </div>
+      <input id="search" type="search" placeholder="Search songs, artists…">
+      <div id="sortRow">
+        <button class="chip sortChip" data-sort="title" data-i18n="sortTitle">Title</button>
+        <button class="chip sortChip" data-sort="artist" data-i18n="sortArtist">Artist</button>
+        <button class="chip sortChip" data-sort="recent" data-i18n="sortRecent">Recent</button>
+        <button class="chip sortChip" data-sort="plays" data-i18n="sortPlays">Most played</button>
+        <button class="chip sortChip" data-sort="fav" data-i18n="favourites">Favourites</button>
+      </div>
+      <div id="libFilter" class="hidden"></div>
+      <div id="libStats"></div>
+      <div id="libList" class="trackList"></div>
+      <div id="libEmpty" class="empty hidden">
+        <div class="emptyMoon">☾</div>
+        <p data-i18n="emptyLib">No songs yet. Import music from your phone — it stays offline inside the app.</p>
+      </div>
+    </div>
+    <div class="glassCard">
+      <div class="cardHead"><span data-i18n="playlists">Playlists</span>
+        <button id="newPlaylistBtn" class="chip accent">＋ <span data-i18n="newPlaylist">New playlist</span></button>
+      </div>
+      <div id="playlistList"></div>
+    </div>
+    <div class="glassCard">
+      <div class="cardHead"><span data-i18n="recentlyPlayed">Recently played</span></div>
+      <div id="recentList" class="trackList"></div>
+    </div>
+  </section>
+
+  <!-- EXPLORE = VIDEO -->
+  <section id="screen-explore" class="screen">
+    <div class="glassCard">
+      <div class="cardHead"><span>🎬 <span data-i18n="videos">Videos</span></span></div>
+      <div class="headActions">
+        <button id="scanVideoBtn" class="chip accent">🔍 <span data-i18n="scanDevice">Scan device</span></button>
+        <button id="importVideoBtn" class="chip">＋ <span data-i18n="importVideo">Import video</span></button>
+      </div>
+      <div id="videoGrid"></div>
+      <div id="videoEmpty" class="empty hidden">
+        <div class="emptyMoon">🎬</div>
+        <p data-i18n="emptyVideo">No videos yet. Import videos from your phone and watch offline, with subtitle files if you have them.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="screen-settings" class="screen">
+    <div class="glassCard">
+      <div class="cardHead"><span data-i18n="settings">Settings</span></div>
+      <label class="setLabel" data-i18n="theme">Design / Theme</label>
+      <div id="themeRow">
+        <button class="themeSwatch" data-theme="violet"><span class="sw violet"></span>Violet Moon</button>
+        <button class="themeSwatch" data-theme="crimson"><span class="sw crimson"></span>Crimson</button>
+        <button class="themeSwatch" data-theme="midnight"><span class="sw midnight"></span>Midnight Blue</button>
+        <button class="themeSwatch" data-theme="sakura"><span class="sw sakura"></span>Sakura</button>
+        <button class="themeSwatch" data-theme="emerald"><span class="sw emerald"></span>Emerald</button>
+      </div>
+      <label class="setLabel" data-i18n="language">Language</label>
+      <div id="langRow">
+        <button class="chip langChip" data-lang="en">English</button>
+        <button class="chip langChip" data-lang="ar">العربية</button>
+      </div>
+      <label class="setLabel" data-i18n="equalizer">Equalizer</label>
+      <div id="eqPresets"></div>
+      <div id="eqBands"></div>
+      <label class="setLabel" data-i18n="sleepTimer">Sleep timer</label>
+      <div id="sleepRow"></div>
+      <label class="setLabel" data-i18n="crossfade">Crossfade between songs</label>
+      <div id="crossfadeRow"></div>
+      <label class="setLabel" data-i18n="defaultSpeed">Default playback speed</label>
+      <div id="speedRow"></div>
+      <label class="setLabel" data-i18n="lyricsSize">Lyrics text size</label>
+      <div class="setSliderRow"><span>A</span>
+        <input id="lyricsSize" type="range" min="70" max="150" value="100"><span class="bigA">A</span>
+      </div>
+      <label class="setLabel" data-i18n="startScreen">Start screen</label>
+      <div id="startScreenRow"></div>
+      <label class="setLabel" data-i18n="libraryTools">Library</label>
+      <div class="headActions">
+        <button id="scanOnLaunchBtn" class="chip"></button>
+        <button id="clearLyricsBtn" class="chip">🎤 <span data-i18n="clearLyricsCache">Clear lyrics cache</span></button>
+      </div>
+      <div id="storageStats" class="storageStats"></div>
+      <div class="about">
+        <img id="aboutLogo" src="img/logo.png" alt="Subaru Music">
+        <div class="aboutTitle">☾ Subaru Music v1.1.0</div>
+        <p data-i18n="aboutText">Offline music &amp; video player. Your songs live on your phone; only the lyrics search uses the internet, and lyrics are cached for offline use.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+
+<!-- FULL PLAYER (opens when tapping a song / mini-player) -->
+<div id="playerSheet" class="hidden">
+  <div id="playerTop">
+    <button id="playerClose" class="iconBtn big glassBtn">⌄</button>
+    <div id="playerTopTitle" data-i18n="nowPlaying">Now playing</div>
+    <span class="iconBtn big"></span>
+  </div>
     <div id="npCard" class="glassCard">
       <div id="coverWrap">
         <div id="vinyl"></div>
@@ -51,97 +213,26 @@
         <button id="eqBtn" class="chip">🎚 <span data-i18n="equalizer">Equalizer</span></button>
         <button id="speedBtn" class="chip">1.0×</button>
         <button id="sleepBtn" class="chip">🌙 <span data-i18n="sleep">Sleep</span></button>
+        <button id="floatLyricsBtn" class="chip">🪟 <span data-i18n="floatingLyrics">Floating lyrics</span></button>
       </div>
       <div id="volRow" class="hidden">
         <span>🔈</span><input id="vol" type="range" min="0" max="100" value="90"><span>🔊</span>
       </div>
     </div>
+</div>
 
-    <div id="homeListCard" class="glassCard">
-      <div class="cardHead">
-        <span>♫ <span data-i18n="upNext">Up Next</span></span>
-        <span id="homeCount"></span>
-      </div>
-      <div id="homeList" class="trackList"></div>
-    </div>
-  </section>
-
-  <!-- LIBRARY -->
-  <section id="screen-library" class="screen">
-    <div class="glassCard">
-      <div class="cardHead"><span data-i18n="library">Library</span>
-        <button id="importMusicBtn" class="chip accent">＋ <span data-i18n="importMusic">Import music</span></button>
-      </div>
-      <input id="search" type="search" placeholder="Search songs, artists…">
-      <div id="sortRow">
-        <button class="chip sortChip" data-sort="title" data-i18n="sortTitle">Title</button>
-        <button class="chip sortChip" data-sort="artist" data-i18n="sortArtist">Artist</button>
-        <button class="chip sortChip" data-sort="recent" data-i18n="sortRecent">Recent</button>
-        <button class="chip sortChip" data-sort="plays" data-i18n="sortPlays">Most played</button>
-        <button class="chip sortChip" data-sort="fav" data-i18n="favourites">Favourites</button>
-      </div>
-      <div id="libStats"></div>
-      <div id="libList" class="trackList"></div>
-      <div id="libEmpty" class="empty hidden">
-        <div class="emptyMoon">☾</div>
-        <p data-i18n="emptyLib">No songs yet. Import music from your phone — it stays offline inside the app.</p>
-      </div>
-    </div>
-    <div class="glassCard">
-      <div class="cardHead"><span data-i18n="playlists">Playlists</span>
-        <button id="newPlaylistBtn" class="chip accent">＋ <span data-i18n="newPlaylist">New playlist</span></button>
-      </div>
-      <div id="playlistList"></div>
-    </div>
-    <div class="glassCard">
-      <div class="cardHead"><span data-i18n="recentlyPlayed">Recently played</span></div>
-      <div id="recentList" class="trackList"></div>
-    </div>
-  </section>
-
-  <!-- EXPLORE = VIDEO -->
-  <section id="screen-explore" class="screen">
-    <div class="glassCard">
-      <div class="cardHead"><span>🎬 <span data-i18n="videos">Videos</span></span>
-        <button id="importVideoBtn" class="chip accent">＋ <span data-i18n="importVideo">Import video</span></button>
-      </div>
-      <div id="videoGrid"></div>
-      <div id="videoEmpty" class="empty hidden">
-        <div class="emptyMoon">🎬</div>
-        <p data-i18n="emptyVideo">No videos yet. Import videos from your phone and watch offline, with subtitle files if you have them.</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- SETTINGS -->
-  <section id="screen-settings" class="screen">
-    <div class="glassCard">
-      <div class="cardHead"><span data-i18n="settings">Settings</span></div>
-      <label class="setLabel" data-i18n="theme">Design / Theme</label>
-      <div id="themeRow">
-        <button class="themeSwatch" data-theme="violet"><span class="sw violet"></span>Violet Moon</button>
-        <button class="themeSwatch" data-theme="crimson"><span class="sw crimson"></span>Crimson</button>
-        <button class="themeSwatch" data-theme="midnight"><span class="sw midnight"></span>Midnight Blue</button>
-        <button class="themeSwatch" data-theme="sakura"><span class="sw sakura"></span>Sakura</button>
-        <button class="themeSwatch" data-theme="emerald"><span class="sw emerald"></span>Emerald</button>
-      </div>
-      <label class="setLabel" data-i18n="language">Language</label>
-      <div id="langRow">
-        <button class="chip langChip" data-lang="en">English</button>
-        <button class="chip langChip" data-lang="ar">العربية</button>
-      </div>
-      <label class="setLabel" data-i18n="equalizer">Equalizer</label>
-      <div id="eqPresets"></div>
-      <div id="eqBands"></div>
-      <label class="setLabel" data-i18n="sleepTimer">Sleep timer</label>
-      <div id="sleepRow"></div>
-      <div class="about">
-        <div class="aboutTitle">☾ Subaru Music v1.0.0</div>
-        <p data-i18n="aboutText">Offline music &amp; video player. Your songs live on your phone; only the lyrics search uses the internet, and lyrics are cached for offline use.</p>
-      </div>
-    </div>
-  </section>
-</main>
+<!-- MINI PLAYER -->
+<div id="miniPlayer" class="glass hidden">
+  <img id="miniCover" alt="">
+  <div id="miniCoverFb">☾</div>
+  <div id="miniMeta">
+    <div id="miniTitle">—</div>
+    <div id="miniArtist">—</div>
+  </div>
+  <button id="miniPlay" class="miniBtn">▶</button>
+  <button id="miniNext" class="miniBtn">⏭</button>
+  <div id="miniProgress"><i id="miniProgressFill"></i></div>
+</div>
 
 <nav id="bottomNav" class="glass">
   <button class="navBtn active" data-screen="home"><span class="navIcon">⌂</span><span data-i18n="home">Home</span></button>
@@ -180,41 +271,48 @@
 <!-- VIDEO PLAYER -->
 <div id="videoPlayer" class="hidden">
   <video id="videoEl" playsinline></video>
+  <div id="vTapLayer"></div>
+  <div id="vCenterFlash" class="hidden">▶</div>
+  <div id="vSeekFlash" class="hidden"></div>
   <div id="videoTop">
-    <button id="videoBack" class="iconBtn big">←</button>
+    <button id="videoBack" class="iconBtn big glassBtn">←</button>
     <div id="videoTitle"></div>
+    <button id="vSubsTop" class="chip glassBtn">CC</button>
   </div>
   <div id="videoControls">
-    <div id="videoSeekRow">
-      <span id="vCur">0:00</span>
-      <input id="vSeek" type="range" min="0" max="1000" value="0">
-      <span id="vDur">0:00</span>
-    </div>
-    <div id="videoBtnRow">
-      <button id="vPlay" class="iconBtn big">▶</button>
-      <button id="vBack10" class="iconBtn">⏪10</button>
-      <button id="vFwd10" class="iconBtn">10⏩</button>
-      <button id="vSpeed" class="chip">1.0×</button>
-      <button id="vSubs" class="chip">CC</button>
-      <button id="vFull" class="iconBtn big">⛶</button>
-    </div>
-    <div id="subPanel" class="hidden">
-      <div class="subRow">
-        <button id="subImportBtn" class="chip accent">＋ <span data-i18n="importSubs">Subtitle file (.srt/.vtt)</span></button>
-        <button id="subToggleBtn" class="chip">CC on/off</button>
-        <span id="subLangLabel"></span>
+    <div class="vGlass">
+      <div id="videoSeekRow">
+        <span id="vCur">0:00</span>
+        <input id="vSeek" type="range" min="0" max="1000" value="0">
+        <span id="vDur">0:00</span>
       </div>
-      <div class="subRow">
-        <label><span data-i18n="subSize">Size</span> <input id="subSize" type="range" min="60" max="200" value="100"></label>
-        <label><span data-i18n="subColor">Colour</span> <input id="subColor" type="color" value="#ffffff"></label>
-        <label><span data-i18n="subBg">Background</span> <input id="subBg" type="color" value="#000000"></label>
-        <label><span data-i18n="subLang">Language</span>
-          <select id="subLang">
-            <option value="ar">العربية</option><option value="en">English</option>
-            <option value="ja">日本語</option><option value="other">Other</option>
-          </select></label>
+      <div id="videoBtnRow">
+        <button id="vBack10" class="vBtn">⏪<small>10</small></button>
+        <button id="vPlay" class="vPlayBtn">▶</button>
+        <button id="vFwd10" class="vBtn">⏩<small>10</small></button>
+        <span class="vSpacer"></span>
+        <button id="vSpeed" class="chip glassBtn">1.0×</button>
+        <button id="vSubs" class="chip glassBtn">CC</button>
+        <button id="vFull" class="vBtn">⛶</button>
       </div>
-      <p class="hint" data-i18n="subHint">Subtitles come from a subtitle file you import for this video — the app styles and syncs them.</p>
+      <div id="subPanel" class="hidden">
+        <div class="subRow">
+          <button id="subImportBtn" class="chip accent">＋ <span data-i18n="importSubs">Subtitle file (.srt/.vtt)</span></button>
+          <button id="subToggleBtn" class="chip glassBtn">CC on/off</button>
+          <span id="subLangLabel"></span>
+        </div>
+        <div class="subRow">
+          <label><span data-i18n="subSize">Size</span> <input id="subSize" type="range" min="60" max="200" value="100"></label>
+          <label><span data-i18n="subColor">Colour</span> <input id="subColor" type="color" value="#ffffff"></label>
+          <label><span data-i18n="subBg">Background</span> <input id="subBg" type="color" value="#000000"></label>
+          <label><span data-i18n="subLang">Language</span>
+            <select id="subLang">
+              <option value="ar">العربية</option><option value="en">English</option>
+              <option value="ja">日本語</option><option value="other">Other</option>
+            </select></label>
+        </div>
+        <p class="hint" data-i18n="subHint">Subtitles come from a subtitle file you import for this video — the app styles and syncs them.</p>
+      </div>
     </div>
   </div>
 </div>
