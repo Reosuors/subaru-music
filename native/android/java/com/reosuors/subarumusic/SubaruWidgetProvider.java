@@ -9,7 +9,9 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
 import android.widget.RemoteViews;
 
 /**
@@ -23,6 +25,12 @@ public class SubaruWidgetProvider extends AppWidgetProvider {
         for (int id : ids) {
             manager.updateAppWidget(id, buildViews(context));
         }
+    }
+
+    @Override
+    public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager,
+                                          int id, Bundle newOptions) {
+        manager.updateAppWidget(id, buildViews(context));
     }
 
     public static void updateAll(Context context) {
@@ -50,13 +58,34 @@ public class SubaruWidgetProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.widgetArtist,
                 artist == null || artist.isEmpty() ? "☾ Subaru Music" : artist);
         views.setTextViewText(R.id.widgetPlay, playing ? "⏸" : "▶");
+        long posMs = prefs.getLong("positionMs", 0);
+        long durMs = prefs.getLong("durationMs", 0);
+        int progress = durMs > 0
+                ? (int) Math.min(1000, Math.max(0, posMs * 1000 / durMs)) : 0;
+        views.setProgressBar(R.id.widgetProgress, 1000, progress, false);
+        views.setTextViewText(R.id.widgetPos, fmt(posMs));
+        views.setTextViewText(R.id.widgetDur, fmt(durMs));
 
         Bitmap art = null;
         if (artPath != null && !artPath.isEmpty()) {
             try {
-                BitmapFactory.Options o = new BitmapFactory.Options();
-                o.inSampleSize = 2;
-                art = BitmapFactory.decodeFile(artPath, o);
+                if (artPath.startsWith("content://")) {
+                    try (java.io.InputStream in = context.getContentResolver()
+                            .openInputStream(Uri.parse(artPath))) {
+                        if (in != null) art = BitmapFactory.decodeStream(in);
+                    }
+                } else {
+                    BitmapFactory.Options o = new BitmapFactory.Options();
+                    o.inJustDecodeBounds = true;
+                    BitmapFactory.decodeFile(artPath, o);
+                    int sample = 1;
+                    while (o.outWidth / sample > 420 || o.outHeight / sample > 420) {
+                        sample *= 2;
+                    }
+                    BitmapFactory.Options o2 = new BitmapFactory.Options();
+                    o2.inSampleSize = sample;
+                    art = BitmapFactory.decodeFile(artPath, o2);
+                }
             } catch (Exception ignored) { }
         }
         if (art != null) views.setImageViewBitmap(R.id.widgetCover, art);
@@ -78,6 +107,11 @@ public class SubaruWidgetProvider extends AppWidgetProvider {
                     PendingIntent.getActivity(context, 14, open, flags));
         }
         return views;
+    }
+
+    private static String fmt(long ms) {
+        long sec = Math.max(0, ms / 1000);
+        return (sec / 60) + ":" + String.format("%02d", sec % 60);
     }
 
     private static PendingIntent serviceIntent(Context context, String action, int code) {

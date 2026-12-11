@@ -20,6 +20,7 @@ import android.media.PlaybackParams;
 import android.media.audiofx.Equalizer;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -57,6 +58,8 @@ public class PlaybackService extends Service {
     public static final String ACTION_EQ = "com.reosuors.subarumusic.EQ";
     public static final String ACTION_STOP = "com.reosuors.subarumusic.STOP";
     public static final String ACTION_INIT = "com.reosuors.subarumusic.INIT";
+    public static final String ACTION_LYRICS_OVERLAY = "com.reosuors.subarumusic.LYRICS_OVERLAY";
+    public static final String ACTION_CROSSFADE = "com.reosuors.subarumusic.CROSSFADE";
 
     private static final String CHANNEL_ID = "subaru_music_playback";
     private static final int NOTIF_ID = 4201;
@@ -89,10 +92,44 @@ public class PlaybackService extends Service {
     private float[] eqGainsDb = new float[0];
     private final Random random = new Random();
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private int tickCount = 0;
     private final Runnable ticker = new Runnable() {
         @Override public void run() {
             emitState();
+            // keep the widget progress bar moving without spamming updates
+            if (isPlaying() && (++tickCount % 4 == 0)) {
+                savePrefs();
+                SubaruWidgetProvider.updateAll(PlaybackService.this);
+            }
+            maybeStartCrossfade();
             if (isPlaying()) handler.postDelayed(this, 500);
+        }
+    };
+
+    private LyricsOverlay lyricsOverlay;
+    private boolean overlayEnabled = false;
+
+    // crossfade: a second player pre-loads the next track and fades into it
+    private float crossfadeSec = 0f;
+    private MediaPlayer nextPlayer;
+    private int nextIndexPrepared = -1;
+    private boolean nextPrepared = false;
+    private boolean fading = false;
+    private long fadeTotalMs = 0;
+    private long fadeElapsedMs = 0;
+    private final Runnable fadeStep = new Runnable() {
+        @Override public void run() {
+            if (!fading) return;
+            fadeElapsedMs += 100;
+            float k = fadeTotalMs > 0
+                    ? Math.min(1f, (float) fadeElapsedMs / fadeTotalMs) : 1f;
+            try { player.setVolume(volume * (1f - k), volume * (1f - k)); }
+            catch (Exception ignored) { }
+            try {
+                if (nextPlayer != null) nextPlayer.setVolume(volume * k, volume * k);
+            } catch (Exception ignored) { }
+            if (k >= 1f) finishFade();
+            else handler.postDelayed(this, 100);
         }
     };
 
@@ -108,6 +145,7 @@ public class PlaybackService extends Service {
                 .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                 .build());
         player.setOnPreparedListener(mp -> {
+            if (mp != player) return;
             prepared = true;
             Track t = current();
             if (t != null) t.durationMs = mp.getDuration();
@@ -118,8 +156,9 @@ public class PlaybackService extends Service {
             if (wantPlay) startPlayback();
             updateNotification();
             emitState();
+            prepareNext();
         });
-        player.setOnCompletionListener(mp -> onTrackEnded());
+        player.setOnCompletionListener(mp -> { if (mp == player) onTrackEnded(); });
         player.setOnErrorListener((mp, what, extra) -> {
             emitState();
             return true;
@@ -134,7 +173,29 @@ public class PlaybackService extends Service {
             @Override public void onStop() { stopSelf(); }
         });
         session.setActive(true);
+        lyricsOverlay = new LyricsOverlay(this, new LyricsOverlay.Host() {
+            @Override public String currentTrackId() {
+                Track t = current(); return t != null ? t.id : "";
+            }
+            @Override public String currentTitle() {
+                Track t = current(); return t != null ? t.title : "";
+            }
+            @Override public long positionMs() {
+                try { return prepared ? player.getCurrentPosition() : 0; }
+                catch (Exception e) { return 0; }
+            }
+            @Override public boolean isPlaying() { return PlaybackService.this.isPlaying(); }
+            @Override public void onOverlayClosedByUser() {
+                overlayEnabled = false;
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                        .putBoolean("floatingLyrics", false).apply();
+                emitState();
+            }
+        });
+        overlayEnabled = getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getBoolean("floatingLyrics", false);
         startForegroundWith(buildNotification());
+        if (overlayEnabled) lyricsOverlay.show();
     }
 
     @Override
@@ -179,6 +240,23 @@ public class PlaybackService extends Service {
                     applyEq();
                     break;
                 }
+                case ACTION_CROSSFADE:
+                    crossfadeSec = Math.max(0f, Math.min(12f,
+                            intent.getFloatExtra("seconds", 0f)));
+                    if (crossfadeSec <= 0) cancelFade();
+                    else prepareNext();
+                    emitState();
+                    break;
+                case ACTION_LYRICS_OVERLAY:
+                    overlayEnabled = intent.getBooleanExtra("enabled", false);
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                            .putBoolean("floatingLyrics", overlayEnabled).apply();
+                    if (lyricsOverlay != null) {
+                        if (overlayEnabled) lyricsOverlay.show();
+                        else lyricsOverlay.hide();
+                    }
+                    emitState();
+                    break;
                 case ACTION_STOP:
                     pause();
                     stopForeground(true);
@@ -197,6 +275,9 @@ public class PlaybackService extends Service {
     @Override
     public void onDestroy() {
         handler.removeCallbacks(ticker);
+        if (lyricsOverlay != null) lyricsOverlay.hide();
+        handler.removeCallbacks(fadeStep);
+        if (nextPlayer != null) { try { nextPlayer.release(); } catch (Exception ignored) { } }
         if (equalizer != null) { try { equalizer.release(); } catch (Exception ignored) {} }
         if (session != null) { session.setActive(false); session.release(); }
         if (player != null) { try { player.release(); } catch (Exception ignored) {} }
@@ -209,6 +290,7 @@ public class PlaybackService extends Service {
     }
 
     private void setQueue(String json, int startIndex, boolean autoplay) {
+        cancelFade();
         queue.clear();
         try {
             JSONArray arr = new JSONArray(json == null ? "[]" : json);
@@ -238,7 +320,14 @@ public class PlaybackService extends Service {
         prepared = false;
         try {
             player.reset();
-            player.setDataSource(t.path);
+            if (t.path != null && (t.path.startsWith("content://")
+                    || t.path.startsWith("file://")
+                    || t.path.startsWith("http://") || t.path.startsWith("https://"))) {
+                // device-scan / open-with tracks live behind content URIs
+                player.setDataSource(this, Uri.parse(t.path));
+            } else {
+                player.setDataSource(t.path);
+            }
             player.prepareAsync();
         } catch (Exception e) {
             emitState();
@@ -278,6 +367,7 @@ public class PlaybackService extends Service {
     }
 
     private void pause() {
+        cancelFade();
         wantPlay = false;
         try { if (prepared && player.isPlaying()) player.pause(); } catch (Exception ignored) { }
         handler.removeCallbacks(ticker);
@@ -289,6 +379,7 @@ public class PlaybackService extends Service {
     }
 
     private void next(boolean manual) {
+        cancelFade();
         if (queue.isEmpty()) return;
         int ni;
         if (shuffle && queue.size() > 1) {
@@ -305,6 +396,7 @@ public class PlaybackService extends Service {
     }
 
     private void prev() {
+        cancelFade();
         if (queue.isEmpty()) return;
         if (prepared && player.getCurrentPosition() > 4000) { seekTo(0); return; }
         index = (index - 1 + queue.size()) % queue.size();
@@ -312,6 +404,12 @@ public class PlaybackService extends Service {
     }
 
     private void onTrackEnded() {
+        if (fading) { finishFade(); return; }
+        if (crossfadeSec > 0 && nextPrepared && nextPlayer != null
+                && nextIndexPrepared >= 0 && repeat != 2) {
+            finishFade();
+            return;
+        }
         if (repeat == 2) {
             seekTo(0);
             wantPlay = true;
@@ -322,6 +420,7 @@ public class PlaybackService extends Service {
     }
 
     private void seekTo(long pos) {
+        cancelFade();
         if (!prepared) return;
         try { player.seekTo((int) Math.max(0, pos)); } catch (Exception ignored) { }
         updateSessionState();
@@ -356,6 +455,139 @@ public class PlaybackService extends Service {
                 equalizer.setBandLevel(b, (short) mb);
             }
         } catch (Exception ignored) { }
+    }
+
+    // ---------- crossfade ----------
+    private int computeNextIndex() {
+        if (queue.isEmpty() || repeat == 2) return -1;
+        if (shuffle && queue.size() > 1) {
+            int ni;
+            do { ni = random.nextInt(queue.size()); } while (ni == index);
+            return ni;
+        }
+        int ni = index + 1;
+        if (ni >= queue.size()) return repeat == 1 ? 0 : -1;
+        return ni;
+    }
+
+    private void setSource(MediaPlayer mp, Track t) throws Exception {
+        if (t.path != null && (t.path.startsWith("content://")
+                || t.path.startsWith("file://")
+                || t.path.startsWith("http://") || t.path.startsWith("https://"))) {
+            mp.setDataSource(this, Uri.parse(t.path));
+        } else {
+            mp.setDataSource(t.path);
+        }
+    }
+
+    private void prepareNext() {
+        if (crossfadeSec <= 0 || fading || current() == null) return;
+        int ni = computeNextIndex();
+        if (ni < 0 || ni == index) return;
+        if (nextPlayer != null && nextIndexPrepared == ni && nextPrepared) return;
+        try {
+            if (nextPlayer == null) {
+                nextPlayer = new MediaPlayer();
+                nextPlayer.setWakeMode(getApplicationContext(),
+                        PowerManager.PARTIAL_WAKE_LOCK);
+                nextPlayer.setAudioAttributes(new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build());
+            } else {
+                nextPlayer.reset();
+            }
+            nextPrepared = false;
+            nextIndexPrepared = ni;
+            final MediaPlayer np = nextPlayer;
+            np.setOnPreparedListener(mp -> { if (mp == nextPlayer) nextPrepared = true; });
+            np.setOnErrorListener((mp, what, extra) -> true);
+            setSource(np, queue.get(ni));
+            np.prepareAsync();
+        } catch (Exception e) {
+            nextPrepared = false;
+            nextIndexPrepared = -1;
+        }
+    }
+
+    private void maybeStartCrossfade() {
+        if (crossfadeSec <= 0 || fading || !isPlaying() || !prepared) return;
+        Track t = current();
+        if (t == null || t.durationMs <= 0) return;
+        long pos;
+        try { pos = player.getCurrentPosition(); } catch (Exception e) { return; }
+        long remaining = t.durationMs - pos;
+        if (remaining > crossfadeSec * 1000 || remaining < 250) return;
+        if (!nextPrepared || nextPlayer == null || nextIndexPrepared < 0) {
+            prepareNext();
+            return;
+        }
+        fading = true;
+        fadeTotalMs = Math.max(250, remaining);
+        fadeElapsedMs = 0;
+        try {
+            nextPlayer.setVolume(0f, 0f);
+            nextPlayer.start();
+        } catch (Exception e) {
+            fading = false;
+            return;
+        }
+        handler.removeCallbacks(fadeStep);
+        handler.postDelayed(fadeStep, 100);
+    }
+
+    private void finishFade() {
+        handler.removeCallbacks(fadeStep);
+        if (nextPlayer == null || nextIndexPrepared < 0) { fading = false; return; }
+        MediaPlayer old = player;
+        player = nextPlayer;
+        nextPlayer = null;
+        index = nextIndexPrepared;
+        nextIndexPrepared = -1;
+        nextPrepared = false;
+        fading = false;
+        prepared = true;
+        wantPlay = true;
+        try { old.stop(); } catch (Exception ignored) { }
+        try { old.release(); } catch (Exception ignored) { }
+        // equalizer is bound to the old audio session; recreate for the new one
+        if (equalizer != null) {
+            try { equalizer.release(); } catch (Exception ignored) { }
+            equalizer = null;
+        }
+        Track t = current();
+        if (t != null) {
+            try { t.durationMs = player.getDuration(); } catch (Exception ignored) { }
+        }
+        player.setOnPreparedListener(mp -> { });
+        player.setOnCompletionListener(mp -> { if (mp == player) onTrackEnded(); });
+        player.setOnErrorListener((mp, what, extra) -> { emitState(); return true; });
+        applyRate();
+        applyVolume();
+        applyEq();
+        try { if (!player.isPlaying()) player.start(); } catch (Exception ignored) { }
+        handler.removeCallbacks(ticker);
+        handler.post(ticker);
+        updateSessionMetadata();
+        updateNotification();
+        savePrefs();
+        SubaruWidgetProvider.updateAll(this);
+        emitState();
+        prepareNext();
+    }
+
+    private void cancelFade() {
+        handler.removeCallbacks(fadeStep);
+        if (fading && nextPlayer != null) {
+            try { nextPlayer.stop(); } catch (Exception ignored) { }
+        }
+        fading = false;
+        nextPrepared = false;
+        nextIndexPrepared = -1;
+        if (nextPlayer != null) {
+            try { nextPlayer.reset(); } catch (Exception ignored) { }
+        }
+        applyVolume();
     }
 
     // ---------- audio focus ----------
@@ -394,6 +626,23 @@ public class PlaybackService extends Service {
         Track t = current();
         if (t == null || t.artPath == null || t.artPath.isEmpty()) return null;
         try {
+            if (t.artPath.startsWith("content://")) {
+                try (java.io.InputStream in = getContentResolver()
+                        .openInputStream(Uri.parse(t.artPath))) {
+                    if (in == null) return null;
+                    Bitmap full = BitmapFactory.decodeStream(in);
+                    if (full == null) return null;
+                    int w = full.getWidth(), h = full.getHeight();
+                    int m = Math.max(w, h);
+                    if (m <= maxSize) return full;
+                    float k = (float) maxSize / m;
+                    Bitmap scaled = Bitmap.createScaledBitmap(full,
+                            Math.max(1, Math.round(w * k)),
+                            Math.max(1, Math.round(h * k)), true);
+                    if (scaled != full) full.recycle();
+                    return scaled;
+                }
+            }
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inJustDecodeBounds = true;
             BitmapFactory.decodeFile(t.artPath, o);
@@ -512,6 +761,10 @@ public class PlaybackService extends Service {
         e.putString("artist", t != null ? t.artist : "");
         e.putString("artPath", t != null ? t.artPath : "");
         e.putBoolean("playing", isPlaying());
+        long pos = 0;
+        try { if (prepared) pos = player.getCurrentPosition(); } catch (Exception ignored) { }
+        e.putLong("positionMs", pos);
+        e.putLong("durationMs", t != null ? t.durationMs : 0);
         e.apply();
     }
 
@@ -531,6 +784,7 @@ public class PlaybackService extends Service {
             o.put("shuffle", shuffle);
             o.put("repeat", repeat);
             o.put("rate", rate);
+            o.put("overlay", overlayEnabled && lyricsOverlay != null && lyricsOverlay.isShowing());
             lastStateJson = o.toString();
             if (listener != null) listener.onPlaybackState(lastStateJson);
         } catch (Exception ignored) { }
