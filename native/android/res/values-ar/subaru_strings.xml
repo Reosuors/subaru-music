@@ -1,4 +1,5 @@
 <resources>
+    <string name="subaru_brand">♪ سوبارو ميوزك</string>
     <string name="subaru_previous">الأغنية السابقة</string>
     <string name="subaru_play">تشغيل</string>
     <string name="subaru_pause">إيقاف مؤقت</string>

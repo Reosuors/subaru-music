@@ -1184,6 +1184,7 @@ function closeVideo(restoreFocus = true) {
   ++videoRequest;
   curVideo = null; vSeeking = false;
   clearTimeout(vHideTimer); clearTimeout(tapTimer); lastTapAt = 0;
+  clearTimeout(holdTimer); holdActive = false; holdJustEnded = false;
   video.pause(); video.removeAttribute('src'); video.load();
   detachSubTrack(); setSubtitlePanel(false);
   if (document.fullscreenElement === $('videoPlayer')) document.exitFullscreen().catch(() => {});
@@ -1284,7 +1285,17 @@ $('vFull').addEventListener('click', async () => {
   } catch (_) { toast(t('noFullscreen')); }
   showVideoControls();
 });
-document.addEventListener('fullscreenchange', syncVideoButtons);
+function lockVideoOrientation() {
+  try {
+    if (!screen.orientation || !screen.orientation.lock || !video.videoWidth) return;
+    screen.orientation.lock(video.videoWidth >= video.videoHeight ? 'landscape' : 'portrait').catch(() => {});
+  } catch (_) { /* orientation lock unsupported */ }
+}
+document.addEventListener('fullscreenchange', () => {
+  if (document.fullscreenElement === $('videoPlayer')) lockVideoOrientation();
+  else if (screen.orientation && screen.orientation.unlock) { try { screen.orientation.unlock(); } catch (_) {} }
+  syncVideoButtons();
+});
 function setSubtitlePanel(open) {
   $('subPanel').classList.toggle('hidden', !open);
   $('vSubsTop').setAttribute('aria-expanded', String(open));
@@ -1680,6 +1691,7 @@ function flashSeek(side, label) {
 let lastTapAt = 0, lastTapX = 0, tapTimer = 0;
 $('vTapLayer').addEventListener('click', e => {
   if (!curVideo) return;
+  if (holdJustEnded) { holdJustEnded = false; return; }
   document.activeElement?.blur();
   const now = Date.now();
   const w = window.innerWidth;
@@ -1688,11 +1700,11 @@ $('vTapLayer').addEventListener('click', e => {
     clearTimeout(tapTimer);
     lastTapAt = 0;
     if (x < w * 0.38) {
-      skipVideo(-10);
-      flashSeek('left', '⏪ 10');
+      skipVideo(-5);
+      flashSeek('left', '⏪ 5');
     } else if (x > w * 0.62) {
-      skipVideo(10);
-      flashSeek('right', '10 ⏩');
+      skipVideo(5);
+      flashSeek('right', '5 ⏩');
     } else {
       if (video.paused) { startVideo(); flashCenter('▶'); }
       else { video.pause(); flashCenter('⏸'); }
@@ -1708,6 +1720,37 @@ $('vTapLayer').addEventListener('click', e => {
     else if (!video.paused && $('subPanel').classList.contains('hidden')) p.classList.add('controlsHidden');
   }, 330);
 });
+let holdTimer = 0, holdActive = false, holdJustEnded = false, holdRate = 1, holdPointer = null;
+function endHoldSpeed() {
+  clearTimeout(holdTimer); holdTimer = 0;
+  if (holdActive) {
+    holdActive = false; holdJustEnded = true;
+    video.playbackRate = holdRate;
+    $('vHoldFlash').classList.add('hidden');
+    syncVideoButtons();
+  }
+}
+$('vTapLayer').addEventListener('contextmenu', e => e.preventDefault());
+$('vTapLayer').addEventListener('pointerdown', e => {
+  if (!curVideo) return;
+  const w = window.innerWidth, x = e.clientX;
+  if (x >= w * 0.38 && x <= w * 0.62) return; // center strip stays tap-only
+  holdPointer = e.pointerId;
+  clearTimeout(holdTimer);
+  holdTimer = setTimeout(() => {
+    holdActive = true;
+    holdRate = video.playbackRate;
+    video.playbackRate = 2;
+    $('vHoldFlash').textContent = '2×';
+    $('vHoldFlash').classList.remove('hidden');
+    syncVideoButtons();
+  }, 260);
+});
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) {
+  $('vTapLayer').addEventListener(ev, e => {
+    if (holdPointer === null || e.pointerId === holdPointer) { holdPointer = null; endHoldSpeed(); }
+  });
+}
 $('videoControls').addEventListener('pointerdown', showVideoControls);
 $('videoControls').addEventListener('focusout', showVideoControls);
 $('vSubsTop').addEventListener('click', () => {

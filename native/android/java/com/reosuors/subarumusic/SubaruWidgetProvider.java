@@ -58,17 +58,26 @@ public class SubaruWidgetProvider extends AppWidgetProvider {
         String artPath = prefs.getString("artPath", "");
         boolean playing = prefs.getBoolean("playing", false);
 
-        RemoteViews views = new RemoteViews(context.getPackageName(),
-                R.layout.widget_subaru);
-        views.setTextViewText(R.id.widgetTitle, title);
         boolean hasTrack = PlaybackService.widgetHasTrack();
         boolean smallWidth = size.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250) < 225;
-        boolean shortHeight = size.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110) < 106;
-        views.setViewVisibility(R.id.widgetCover, smallWidth ? View.GONE : View.VISIBLE);
-        views.setViewVisibility(R.id.widgetTimes, shortHeight ? View.GONE : View.VISIBLE);
-        views.setTextViewText(R.id.widgetArtist, !hasTrack
-                ? context.getString(R.string.subaru_open)
-                : artist == null || artist.isEmpty() ? "Subaru Music" : artist);
+        int minHeight = size.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110);
+        // Expanded layout needs about 135dp; below that the horizontal compact
+        // layout avoids clipping the text or controls.
+        boolean compact = minHeight < 135;
+        RemoteViews views = new RemoteViews(context.getPackageName(),
+                compact ? R.layout.widget_subaru_compact : R.layout.widget_subaru);
+        views.setTextViewText(R.id.widgetTitle, title);
+        if (!compact) {
+            views.setViewVisibility(R.id.widgetCover, smallWidth ? View.GONE : View.VISIBLE);
+            views.setViewVisibility(R.id.widgetBrand, minHeight < 150 ? View.GONE : View.VISIBLE);
+            views.setTextViewText(R.id.widgetArtist, !hasTrack
+                    ? context.getString(R.string.subaru_open)
+                    : artist == null || artist.isEmpty() ? "Subaru Music" : artist);
+        } else if (smallWidth) {
+            // very small 2x1: keep the title readable, transport shrinks to play
+            views.setViewVisibility(R.id.widgetPrev, View.GONE);
+            views.setViewVisibility(R.id.widgetNext, View.GONE);
+        }
         views.setImageViewResource(R.id.widgetPlay, playing && hasTrack ? R.drawable.widget_pause : R.drawable.widget_play);
         views.setContentDescription(R.id.widgetPlay, context.getString(!hasTrack ? R.string.subaru_open
                 : playing ? R.string.subaru_pause : R.string.subaru_play));
@@ -77,12 +86,13 @@ public class SubaruWidgetProvider extends AppWidgetProvider {
         int progress = durMs > 0
                 ? (int) Math.min(1000, Math.max(0, posMs * 1000 / durMs)) : 0;
         views.setProgressBar(R.id.widgetProgress, 1000, progress, false);
-        views.setTextViewText(R.id.widgetPos, fmt(posMs));
-        views.setTextViewText(R.id.widgetDur, fmt(durMs));
-
-        Bitmap art = smallWidth ? null : artwork(context, artPath);
-        if (art != null) views.setImageViewBitmap(R.id.widgetCover, art);
-        else views.setImageViewResource(R.id.widgetCover, R.drawable.widget_cover_default);
+        if (!compact) {
+            views.setTextViewText(R.id.widgetPos, fmt(posMs));
+            views.setTextViewText(R.id.widgetDur, fmt(durMs));
+            Bitmap art = smallWidth ? null : artwork(context, artPath);
+            if (art != null) views.setImageViewBitmap(R.id.widgetCover, art);
+            else views.setImageViewResource(R.id.widgetCover, R.drawable.widget_cover_default);
+        }
 
         Intent open = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;

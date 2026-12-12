@@ -279,6 +279,9 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
   padding:12px 20px;font-weight:900;font-size:18px;color:#fff;pointer-events:none;
   backdrop-filter:blur(8px)}
 #vSeekFlash.left{left:8%}#vSeekFlash.right{right:8%}
+#vHoldFlash{position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);left:50%;transform:translateX(-50%);z-index:4;
+  background:rgba(16,8,34,.8);border:1px solid var(--border);border-radius:999px;
+  padding:8px 18px;font-weight:900;font-size:16px;color:#fff;pointer-events:none}
 @keyframes vFlash{from{opacity:0;transform:scale(.7)}30%{opacity:1}to{opacity:0;transform:scale(1.15)}}
 #subPanel{border-top:1px solid var(--border)}
 
