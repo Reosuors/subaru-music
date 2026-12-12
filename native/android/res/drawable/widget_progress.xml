@@ -12,8 +12,8 @@
                 <corners android:radius="3dp" />
                 <gradient
                     android:angle="0"
-                    android:startColor="#FF2E4D"
-                    android:endColor="#A855F7" />
+                    android:startColor="#AE58FF"
+                    android:endColor="#FF4370" />
             </shape>
         </clip>
     </item>

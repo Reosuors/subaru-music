@@ -13,6 +13,9 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.widget.RemoteViews;
+import android.view.View;
+import java.io.InputStream;
+import java.util.Locale;
 
 /**
  * Home-screen widget styled like the now-playing card: cover, title, artist
@@ -23,14 +26,14 @@ public class SubaruWidgetProvider extends AppWidgetProvider {
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
         for (int id : ids) {
-            manager.updateAppWidget(id, buildViews(context));
+            manager.updateAppWidget(id, buildViews(context, manager.getAppWidgetOptions(id)));
         }
     }
 
     @Override
     public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager,
                                           int id, Bundle newOptions) {
-        manager.updateAppWidget(id, buildViews(context));
+        manager.updateAppWidget(id, buildViews(context, newOptions));
     }
 
     public static void updateAll(Context context) {
@@ -39,12 +42,15 @@ public class SubaruWidgetProvider extends AppWidgetProvider {
             int[] ids = manager.getAppWidgetIds(
                     new ComponentName(context, SubaruWidgetProvider.class));
             for (int id : ids) {
-                manager.updateAppWidget(id, buildViews(context));
+                manager.updateAppWidget(id, buildViews(context, manager.getAppWidgetOptions(id)));
             }
         } catch (Exception ignored) { }
     }
 
-    private static RemoteViews buildViews(Context context) {
+    private static String cachedArtPath = "";
+    private static Bitmap cachedArt;
+
+    private static RemoteViews buildViews(Context context, Bundle size) {
         SharedPreferences prefs = context.getSharedPreferences(
                 PlaybackService.PREFS, Context.MODE_PRIVATE);
         String title = prefs.getString("title", "Subaru Music");
@@ -55,9 +61,17 @@ public class SubaruWidgetProvider extends AppWidgetProvider {
         RemoteViews views = new RemoteViews(context.getPackageName(),
                 R.layout.widget_subaru);
         views.setTextViewText(R.id.widgetTitle, title);
-        views.setTextViewText(R.id.widgetArtist,
-                artist == null || artist.isEmpty() ? "☾ Subaru Music" : artist);
-        views.setTextViewText(R.id.widgetPlay, playing ? "⏸" : "▶");
+        boolean hasTrack = PlaybackService.widgetHasTrack();
+        boolean smallWidth = size.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250) < 225;
+        boolean shortHeight = size.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110) < 106;
+        views.setViewVisibility(R.id.widgetCover, smallWidth ? View.GONE : View.VISIBLE);
+        views.setViewVisibility(R.id.widgetTimes, shortHeight ? View.GONE : View.VISIBLE);
+        views.setTextViewText(R.id.widgetArtist, !hasTrack
+                ? context.getString(R.string.subaru_open)
+                : artist == null || artist.isEmpty() ? "Subaru Music" : artist);
+        views.setImageViewResource(R.id.widgetPlay, playing && hasTrack ? R.drawable.widget_pause : R.drawable.widget_play);
+        views.setContentDescription(R.id.widgetPlay, context.getString(!hasTrack ? R.string.subaru_open
+                : playing ? R.string.subaru_pause : R.string.subaru_play));
         long posMs = prefs.getLong("positionMs", 0);
         long durMs = prefs.getLong("durationMs", 0);
         int progress = durMs > 0
@@ -66,52 +80,54 @@ public class SubaruWidgetProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.widgetPos, fmt(posMs));
         views.setTextViewText(R.id.widgetDur, fmt(durMs));
 
-        Bitmap art = null;
-        if (artPath != null && !artPath.isEmpty()) {
-            try {
-                if (artPath.startsWith("content://")) {
-                    try (java.io.InputStream in = context.getContentResolver()
-                            .openInputStream(Uri.parse(artPath))) {
-                        if (in != null) art = BitmapFactory.decodeStream(in);
-                    }
-                } else {
-                    BitmapFactory.Options o = new BitmapFactory.Options();
-                    o.inJustDecodeBounds = true;
-                    BitmapFactory.decodeFile(artPath, o);
-                    int sample = 1;
-                    while (o.outWidth / sample > 420 || o.outHeight / sample > 420) {
-                        sample *= 2;
-                    }
-                    BitmapFactory.Options o2 = new BitmapFactory.Options();
-                    o2.inSampleSize = sample;
-                    art = BitmapFactory.decodeFile(artPath, o2);
-                }
-            } catch (Exception ignored) { }
-        }
+        Bitmap art = smallWidth ? null : artwork(context, artPath);
         if (art != null) views.setImageViewBitmap(R.id.widgetCover, art);
-        else views.setImageViewResource(R.id.widgetCover, R.mipmap.ic_launcher);
+        else views.setImageViewResource(R.id.widgetCover, R.drawable.widget_cover_default);
 
-        views.setOnClickPendingIntent(R.id.widgetPrev,
-                serviceIntent(context, PlaybackService.ACTION_PREV, 11));
-        views.setOnClickPendingIntent(R.id.widgetPlay,
-                serviceIntent(context, PlaybackService.ACTION_TOGGLE, 12));
-        views.setOnClickPendingIntent(R.id.widgetNext,
-                serviceIntent(context, PlaybackService.ACTION_NEXT, 13));
-
-        Intent open = context.getPackageManager()
-                .getLaunchIntentForPackage(context.getPackageName());
-        if (open != null) {
-            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
-            if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
-            views.setOnClickPendingIntent(R.id.widgetRoot,
-                    PendingIntent.getActivity(context, 14, open, flags));
-        }
+        Intent open = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+        PendingIntent openApp = open == null ? null : PendingIntent.getActivity(context, 14, open, flags);
+        views.setOnClickPendingIntent(R.id.widgetRoot, openApp);
+        views.setOnClickPendingIntent(R.id.widgetPrev, hasTrack ? serviceIntent(context, PlaybackService.ACTION_PREV, 11) : null);
+        views.setOnClickPendingIntent(R.id.widgetPlay, hasTrack ? serviceIntent(context, PlaybackService.ACTION_TOGGLE, 12) : openApp);
+        views.setOnClickPendingIntent(R.id.widgetNext, hasTrack ? serviceIntent(context, PlaybackService.ACTION_NEXT, 13) : null);
+        views.setInt(R.id.widgetPrev, "setImageAlpha", hasTrack ? 255 : 105);
+        views.setInt(R.id.widgetNext, "setImageAlpha", hasTrack ? 255 : 105);
         return views;
+    }
+
+    private static Bitmap artwork(Context context, String path) {
+        if (path == null || path.isEmpty()) return null;
+        if (path.equals(cachedArtPath) && cachedArt != null) return cachedArt;
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            decode(context, path, bounds);
+            if (bounds.outWidth < 1 || bounds.outHeight < 1) return null;
+            BitmapFactory.Options options = new BitmapFactory.Options();
+            options.inSampleSize = 1;
+            while (Math.max(bounds.outWidth, bounds.outHeight) / options.inSampleSize > 256) options.inSampleSize *= 2;
+            Bitmap image = decode(context, path, options);
+            if (image == null) return null;
+            int edge = Math.min(image.getWidth(), image.getHeight());
+            cachedArt = Bitmap.createBitmap(image, (image.getWidth() - edge) / 2, (image.getHeight() - edge) / 2, edge, edge);
+            cachedArtPath = path;
+            return cachedArt;
+        } catch (Exception ignored) { return null; }
+    }
+
+    private static Bitmap decode(Context context, String path, BitmapFactory.Options options) throws Exception {
+        if (path.startsWith("content://")) {
+            try (InputStream in = context.getContentResolver().openInputStream(Uri.parse(path))) {
+                return in == null ? null : BitmapFactory.decodeStream(in, null, options);
+            }
+        }
+        return BitmapFactory.decodeFile(path, options);
     }
 
     private static String fmt(long ms) {
         long sec = Math.max(0, ms / 1000);
-        return (sec / 60) + ":" + String.format("%02d", sec % 60);
+        return (sec / 60) + ":" + String.format(Locale.ROOT, "%02d", sec % 60);
     }
 
     private static PendingIntent serviceIntent(Context context, String action, int code) {

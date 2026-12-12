@@ -1,7 +1,7 @@
 {
   "name": "subaru-music-apk",
-  "version": "1.1.0",
-  "description": "Subaru Music \u2014 offline music & video player with background playback, media notification, widget and synced lyrics (Capacitor)",
+  "version": "1.2.0",
+  "description": "Subaru Music — offline music & video player with background playback, media notification, widget and synced lyrics (Capacitor)",
   "main": "index.js",
   "scripts": {
     "test": "node tests/test_id3_lyrics.js"

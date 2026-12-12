@@ -1,6 +1,8 @@
 package com.reosuors.subarumusic;
 
 import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
@@ -9,10 +11,12 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -29,7 +33,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Floating synced-lyrics window drawn over other apps (Ahmad's idea):
+ * Floating synced-lyrics window drawn over other apps:
  * current line highlighted + next line, draggable, small close button.
  * Owned by PlaybackService so it stays in sync and alive with the app
  * closed. Lyrics come from filesDir/lyrics-cache.json, written by the web
@@ -41,7 +45,6 @@ public class LyricsOverlay {
         String currentTrackId();
         String currentTitle();
         long positionMs();
-        boolean isPlaying();
         void onOverlayClosedByUser();
     }
 
@@ -54,6 +57,8 @@ public class LyricsOverlay {
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private View root;
+    private final SharedPreferences prefs;
+    private TextView badge;
     private TextView lineNow;
     private TextView lineNext;
     private WindowManager.LayoutParams params;
@@ -77,6 +82,7 @@ public class LyricsOverlay {
         this.ctx = ctx;
         this.host = host;
         this.wm = (WindowManager) ctx.getSystemService(Context.WINDOW_SERVICE);
+        prefs = ctx.getSharedPreferences(PlaybackService.PREFS, Context.MODE_PRIVATE);
     }
 
     public static boolean canDraw(Context ctx) {
@@ -92,17 +98,19 @@ public class LyricsOverlay {
                 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                 : WindowManager.LayoutParams.TYPE_PHONE;
         params = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.MATCH_PARENT,
+                availableWidth(),
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 type,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                 PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        params.y = dp(90);
+        int travel = Math.max(0, screenHeight() - dp(155));
+        params.y = Math.round(travel * prefs.getFloat("lyricOverlayY", 0.65f));
         try {
             wm.addView(root, params);
             showing = true;
+            root.post(this::keepOnScreen);
             loadedTrackId = null;
             lastIndex = -2;
             handler.removeCallbacks(ticker);
@@ -119,6 +127,7 @@ public class LyricsOverlay {
         }
         showing = false;
         root = null;
+        badge = null; lineNow = null; lineNext = null;
     }
 
     private int dp(int v) {
@@ -126,72 +135,89 @@ public class LyricsOverlay {
                 TypedValue.COMPLEX_UNIT_DIP, v, ctx.getResources().getDisplayMetrics()));
     }
 
+    private int availableWidth() {
+        return Math.min(dp(380), ctx.getResources().getDisplayMetrics().widthPixels - dp(24));
+    }
+
+    private int screenHeight() {
+        return ctx.getResources().getDisplayMetrics().heightPixels;
+    }
+
+    private int maxY() {
+        return Math.max(0, screenHeight() - Math.max(dp(110), root.getHeight()) - dp(54));
+    }
+
+    private void keepOnScreen() {
+        if (!showing || root == null) return;
+        params.width = availableWidth();
+        params.y = Math.max(0, Math.min(maxY(), params.y));
+        try { wm.updateViewLayout(root, params); } catch (IllegalArgumentException ignored) { }
+    }
+
     private void buildView() {
-        LinearLayout card = new LinearLayout(ctx);
+        LinearLayout card = new LinearLayout(ctx) {
+            @Override protected void onConfigurationChanged(Configuration config) {
+                super.onConfigurationChanged(config);
+                post(LyricsOverlay.this::keepOnScreen);
+            }
+        };
         card.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable bg = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                new int[]{0xE62A1850, 0xE61A0F33, 0xE63D0F22});
-        bg.setCornerRadius(dp(22));
-        bg.setStroke(dp(1), 0xFF8B5CF6);
+        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xF2291742, 0xF2150D23, 0xF23A1229});
+        bg.setCornerRadius(dp(19));
+        bg.setStroke(dp(1), 0xFFCD88FF);
         card.setBackground(bg);
-        card.setPadding(dp(16), dp(10), dp(16), dp(12));
-        LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        cardLp.setMargins(dp(14), 0, dp(14), 0);
-        card.setLayoutParams(cardLp);
+        card.setElevation(dp(10));
+        card.setPadding(dp(12), dp(3), dp(7), dp(11));
 
         LinearLayout head = new LinearLayout(ctx);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView badge = new TextView(ctx);
-        badge.setText("🎤 ☾ Subaru Music");
-        badge.setTextColor(0xFFB9A8D9);
-        badge.setTextSize(11);
-        badge.setLayoutParams(new LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        badge = new TextView(ctx);
+        badge.setTextColor(0xFFE1B6FF);
+        badge.setTypeface(Typeface.DEFAULT_BOLD);
+        badge.setTextSize(12);
+        badge.setSingleLine(true);
+        badge.setEllipsize(TextUtils.TruncateAt.END);
+        badge.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         TextView close = new TextView(ctx);
-        close.setText("✕");
-        close.setTextColor(Color.WHITE);
-        close.setTextSize(16);
+        close.setText("×");
+        close.setTextColor(0xFFFFC2D4);
+        close.setTextSize(23);
         close.setGravity(Gravity.CENTER);
-        GradientDrawable closeBg = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                new int[]{0xFF8B5CF6, 0xFFFF2E4D});
-        closeBg.setShape(GradientDrawable.OVAL);
-        close.setBackground(closeBg);
-        close.setLayoutParams(new LinearLayout.LayoutParams(dp(30), dp(30)));
-        close.setOnClickListener(v -> {
-            hide();
-            host.onOverlayClosedByUser();
-        });
+        close.setContentDescription(ctx.getString(R.string.subaru_close_lyrics));
+        close.setLayoutParams(new LinearLayout.LayoutParams(dp(44), dp(44)));
+        close.setOnClickListener(v -> { hide(); host.onOverlayClosedByUser(); });
         head.addView(badge);
         head.addView(close);
 
         lineNow = new TextView(ctx);
         lineNow.setTextColor(Color.WHITE);
-        lineNow.setTextSize(19);
+        lineNow.setTextSize(18);
         lineNow.setTypeface(Typeface.DEFAULT_BOLD);
         lineNow.setGravity(Gravity.CENTER);
-        lineNow.setPadding(0, dp(6), 0, dp(2));
-        lineNow.setShadowLayer(8, 0, 0, 0xFF8B5CF6);
-
+        lineNow.setMaxLines(3);
+        lineNow.setEllipsize(TextUtils.TruncateAt.END);
+        lineNow.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
+        lineNow.setShadowLayer(dp(3), 0, dp(1), 0xFF9A4BFF);
         lineNext = new TextView(ctx);
-        lineNext.setTextColor(0xFFB9A8D9);
-        lineNext.setTextSize(14);
+        lineNext.setTextColor(0xFFC8AFDD);
+        lineNext.setTextSize(13);
         lineNext.setGravity(Gravity.CENTER);
+        lineNext.setPadding(0, dp(4), 0, 0);
+        lineNext.setMaxLines(2);
+        lineNext.setEllipsize(TextUtils.TruncateAt.END);
+        lineNext.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
 
         card.addView(head);
         card.addView(lineNow);
         card.addView(lineNext);
+        root = card;
+        card.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (showing && b - t != ob - ot && params.y > maxY()) keepOnScreen();
+        });
 
-        LinearLayout wrapper = new LinearLayout(ctx);
-        wrapper.setOrientation(LinearLayout.VERTICAL);
-        wrapper.addView(card);
-        root = wrapper;
-
-        // Drag anywhere on the card (close button keeps its own click).
+        final int slop = ViewConfiguration.get(ctx).getScaledTouchSlop();
         final int[] startY = new int[1];
         final float[] startTouchY = new float[1];
         final boolean[] moved = new boolean[1];
@@ -204,12 +230,17 @@ public class LyricsOverlay {
                     return true;
                 case MotionEvent.ACTION_MOVE:
                     int dy = Math.round(e.getRawY() - startTouchY[0]);
-                    if (Math.abs(dy) > dp(4)) moved[0] = true;
-                    params.y = Math.max(0, startY[0] + dy);
-                    try { wm.updateViewLayout(root, params); } catch (Exception ignored) { }
+                    if (!moved[0] && Math.abs(dy) <= slop) return true;
+                    moved[0] = true;
+                    params.y = Math.max(0, Math.min(maxY(), startY[0] + dy));
+                    try { wm.updateViewLayout(root, params); } catch (IllegalArgumentException ignored) { }
                     return true;
-                default:
-                    return moved[0];
+                case MotionEvent.ACTION_UP:
+                    if (moved[0]) prefs.edit().putFloat("lyricOverlayY", (float)params.y / Math.max(1, maxY())).apply();
+                    else v.performClick();
+                    return true;
+                case MotionEvent.ACTION_CANCEL: return true;
+                default: return false;
             }
         });
     }
@@ -222,28 +253,32 @@ public class LyricsOverlay {
         if (!trackId.equals(loadedTrackId) || stamp != cacheStamp) {
             loadedTrackId = trackId;
             cacheStamp = stamp;
+            String title = host.currentTitle();
+            badge.setText("♪  " + (title == null || title.isEmpty() ? ctx.getString(R.string.subaru_lyrics) : title));
             loadLyrics(trackId, cache);
             lastIndex = -2;
         }
         if (times.isEmpty()) {
             if (lastIndex != -1) {
                 lastIndex = -1;
-                String title = host.currentTitle();
-                lineNow.setText(title == null || title.isEmpty()
-                        ? "🎤 كلمات عائمة · Floating lyrics" : "🎤 " + title);
-                lineNext.setText("ما في كلمات متزامنة لهالأغنية · No synced lyrics for this song");
+                lineNow.setText(R.string.subaru_no_synced);
+                lineNext.setVisibility(View.GONE);
             }
             return;
         }
         long pos = host.positionMs() + 150;
-        int idx = -1;
-        for (int i = 0; i < times.size(); i++) {
-            if (times.get(i) <= pos) idx = i; else break;
+        int low = 0, high = times.size();
+        while (low < high) {
+            int mid = (low + high) >>> 1;
+            if (times.get(mid) <= pos) low = mid + 1; else high = mid;
         }
+        int idx = low - 1;
         if (idx == lastIndex) return;
         lastIndex = idx;
         lineNow.setText(idx >= 0 ? texts.get(idx) : "♪ ♪ ♪");
-        lineNext.setText(idx + 1 < texts.size() ? texts.get(idx + 1) : "");
+        boolean hasNext = idx + 1 < texts.size();
+        lineNext.setVisibility(hasNext ? View.VISIBLE : View.GONE);
+        if (hasNext) lineNext.setText(texts.get(idx + 1));
     }
 
     private void loadLyrics(String trackId, File cache) {

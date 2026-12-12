@@ -15,6 +15,7 @@ import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 import android.provider.Settings;
 import android.util.Size;
+import android.util.AtomicFile;
 import android.webkit.MimeTypeMap;
 
 import androidx.activity.result.ActivityResult;
@@ -75,6 +76,18 @@ public class SubaruNativePlugin extends Plugin {
         // cold start via "Open with"
         Activity a = getActivity();
         if (a != null) handleOpenIntent(a.getIntent(), false);
+    }
+
+    @Override
+    protected void handleOnStart() {
+        super.handleOnStart();
+        PlaybackService.setAppVisible(true);
+    }
+
+    @Override
+    protected void handleOnStop() {
+        super.handleOnStop();
+        PlaybackService.setAppVisible(false);
     }
 
     @Override
@@ -449,13 +462,18 @@ public class SubaruNativePlugin extends Plugin {
         String json = call.getString("json", "{}");
         io.execute(() -> {
             try {
-                File f = new File(getContext().getFilesDir(), "lyrics-cache.json");
-                try (FileOutputStream fos = new FileOutputStream(f)) {
-                    fos.write(json.getBytes(StandardCharsets.UTF_8));
+                AtomicFile file = new AtomicFile(new File(getContext().getFilesDir(), "lyrics-cache.json"));
+                FileOutputStream stream = file.startWrite();
+                try {
+                    stream.write(json.getBytes(StandardCharsets.UTF_8));
+                    file.finishWrite(stream);
+                } catch (Exception error) {
+                    file.failWrite(stream);
+                    throw error;
                 }
-            } catch (Exception ignored) { }
+                call.resolve();
+            } catch (Exception e) { call.reject("Could not save offline lyrics", e); }
         });
-        call.resolve();
     }
 
     @PluginMethod

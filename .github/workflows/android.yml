@@ -2,16 +2,10 @@ name: Android APK
 
 on:
   workflow_dispatch:
-    inputs:
-      version:
-        description: "Release version"
-        required: true
-        default: "v1.1.0"
+  pull_request:
   push:
     branches:
       - main
-    tags:
-      - "v*"
 
 concurrency:
   group: android-apk
@@ -22,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
       # The GitHub runner image already includes the Android SDK (platforms,
@@ -41,6 +35,7 @@ jobs:
       - name: Install dependencies
         timeout-minutes: 10
         run: npm ci --no-audit --no-fund --fetch-retries=3 --fetch-retry-mintimeout=10000 --fetch-retry-maxtimeout=60000
+      - run: npm test
       # The android/ project is generated here in CI (not committed to the repo),
       # so the repo stays text-only. Capacitor reads appId/appName from
       # capacitor.config.json.
@@ -53,9 +48,16 @@ jobs:
       - name: Inject native playback service, widget and plugin
         run: |
           cp -r native/android/java/com android/app/src/main/java/
-          cp -r native/android/res/layout native/android/res/drawable native/android/res/xml android/app/src/main/res/
+          cp -r native/android/res/layout native/android/res/drawable native/android/res/xml native/android/res/values native/android/res/values-ar android/app/src/main/res/
           python3 - <<'PY'
-          import pathlib, re
+          import json, pathlib, re
+          version = json.loads(pathlib.Path('package.json').read_text())['version']
+          gradle = pathlib.Path('android/app/build.gradle')
+          text = gradle.read_text()
+          text, codes = re.subn(r'(?m)^(\s*versionCode)\s+\d+', r'\g<1> 2', text, count=1)
+          text, names = re.subn(r'(?m)^(\s*versionName)\s+"[^"]+"', lambda m: f'{m[1]} "{version}"', text, count=1)
+          assert codes == names == 1, 'could not set Android version'
+          gradle.write_text(text)
           # --- AndroidManifest: permissions, service, widget receiver ---
           p = pathlib.Path('android/app/src/main/AndroidManifest.xml')
           s = p.read_text()
@@ -177,9 +179,3 @@ jobs:
         with:
           name: app-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
-      - name: Create release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ inputs.version || 'v1.1.0' }}
-          name: Subaru Music ${{ inputs.version || 'v1.1.0' }}
-          files: android/app/build/outputs/apk/debug/app-debug.apk

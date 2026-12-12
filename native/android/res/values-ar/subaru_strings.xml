@@ -1,0 +1,10 @@
+<resources>
+    <string name="subaru_previous">الأغنية السابقة</string>
+    <string name="subaru_play">تشغيل</string>
+    <string name="subaru_pause">إيقاف مؤقت</string>
+    <string name="subaru_next">الأغنية التالية</string>
+    <string name="subaru_open">افتح سوبارو ميوزك</string>
+    <string name="subaru_lyrics">الكلمات العائمة</string>
+    <string name="subaru_close_lyrics">أغلق الكلمات العائمة</string>
+    <string name="subaru_no_synced">لا توجد كلمات متزامنة لهذه الأغنية</string>
+</resources>

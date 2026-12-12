@@ -1,0 +1,10 @@
+<resources>
+    <string name="subaru_previous">Previous track</string>
+    <string name="subaru_play">Play</string>
+    <string name="subaru_pause">Pause</string>
+    <string name="subaru_next">Next track</string>
+    <string name="subaru_open">Open Subaru Music</string>
+    <string name="subaru_lyrics">Floating lyrics</string>
+    <string name="subaru_close_lyrics">Close floating lyrics</string>
+    <string name="subaru_no_synced">No synced lyrics for this song</string>
+</resources>

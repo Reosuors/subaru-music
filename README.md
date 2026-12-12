@@ -39,8 +39,33 @@ violet/red glassmorphism style.
 ## Build
 GitHub Actions generates the Android project with Capacitor, injects the
 native code from `native/android/` (playback service, widget, plugin),
-applies icon/splash from `assets/*.b64`, and publishes `app-debug.apk`
-(debug-signed) as a release. App id: `com.reosuors.subarumusic`.
+applies icon/splash from `assets/*.b64`, then builds a review-only debug APK
+as a workflow artifact. The workflow does not publish a release. App id:
+`com.reosuors.subarumusic`.
+
+### Updating and releasing
+
+- Installed v1.1.0 APKs do not contain an update checker. Share the official
+  GitHub release manually once a compatible upgrade is published. A new install
+  of this build can check for later stable releases on launch or from Settings.
+  The check sends no library data and does not install anything automatically.
+- This revision uses Android `versionCode 2` and `versionName 1.2.0`. Increase
+  the code for later public APKs and keep the version in `package.json` and the
+  web `app-version` metadata in sync. Tag a stable release `vX.Y.Z` and upload
+  `Subaru-Music.apk` there to make it eligible for the in-app notice.
+- Before publishing, check the signing certificate against the previous APK
+  and test installation **over** that APK on a spare device with a sample
+  library. A new CI debug key is not a replacement for the previous signing
+  key; incompatible signing prevents an in-place update, and uninstalling
+  can delete imports and settings. Never tell users to uninstall as an update
+  step unless they have a tested backup/migration path.
+
+### Verify locally
+
+Run `npm test`. For a browser smoke test, serve `www/` and import a local audio
+track, video, and `.srt` subtitle. On a test phone, also check the launcher
+widget at its smallest/largest sizes, play/pause/skip with the app backgrounded,
+then grant overlay permission and verify drag, rotation, close, and return to app.
 
 Note: songs come from files on the phone (import), not a streaming catalog.
 Subtitles come from subtitle files you import per video.

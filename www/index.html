@@ -2,48 +2,97 @@
 <html lang="en" dir="ltr" data-theme="violet">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="app-version" content="1.2.0">
+<link rel="icon" href="img/logo.png">
 <title>Subaru Music — سوبارو ميوزك</title>
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
+<svg class="iconBank" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h11"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M12 5h.01M12 12h.01M12 19h.01" stroke-width="3.4"/></symbol>
+  <symbol id="i-crown" viewBox="0 0 24 24"><path d="m3 7 4 4 5-7 5 7 4-4-2 13H5L3 7Z"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M10 18V5l10-2v13M10 8l10-2"/><ellipse cx="7" cy="18" rx="3" ry="2.5"/><ellipse cx="17" cy="16" rx="3" ry="2.5"/></symbol>
+  <symbol id="i-disc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="m6 11 2-3m8 8 2-3"/></symbol>
+  <symbol id="i-artist" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4 21v-2a8 6 0 0 1 16 0v2Z"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6h16M4 11h16M4 16h9m5-1v6m-3-3h6"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 11 9-8 9 8M5 10v11h5v-7h4v7h5V10"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3Z"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="m10 3-1 3-3 1-3 3v4l3 3 3 1 1 3h4l1-3 3-1 3-3v-4l-3-3-3-1-1-3Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.8 5.3a4.5 4.5 0 0 0-6.4 0L12 7.7 9.6 5.3a4.5 4.5 0 1 0-6.4 6.4L12 21l8.8-9.3a4.5 4.5 0 0 0 0-6.4Z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M8 4.5v15l12-7.5z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="3.5" d="M9 5v14m6-14v14"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 5h3v14H6zm3 7 11 7V5z"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M15 5h3v14h-3zm0 7L4 19V5z"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 6c7 0 9 12 15 12h3m-3-3 3 3-3 3M3 18c2.8 0 4.7-2.3 6.1-4.5m3.8-3C14.3 8.3 16.1 6 18 6h3m-3-3 3 3-3 3"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M4 11V9a3 3 0 0 1 3-3h13m-4-4 4 4-4 4M20 13v2a3 3 0 0 1-3 3H4m4-4-4 4 4 4"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+</svg>
 <div id="bgGlow"></div>
 
 <header id="topBar" class="glass">
-  <button id="menuBtn" class="iconBtn" aria-label="Menu">☰</button>
+  <button id="menuBtn" class="iconBtn" aria-label="Menu"><svg class="uiIcon" aria-hidden="true"><use href="#i-menu"></use></svg></button>
   <div id="brand"><span class="moon">☾</span> Subaru Music</div>
-  <button id="topSearchBtn" class="iconBtn" aria-label="Search">⌕</button>
-  <button id="topMoreBtn" class="iconBtn" aria-label="More">⋮</button>
+  <button id="topSearchBtn" class="iconBtn" aria-label="Search"><svg class="uiIcon" aria-hidden="true"><use href="#i-search"></use></svg></button>
+  <button id="topMoreBtn" class="iconBtn" aria-label="More"><svg class="uiIcon" aria-hidden="true"><use href="#i-more"></use></svg></button>
 </header>
 
 <main id="screens">
-  <!-- HOME: suggestions, not the player -->
+  <aside id="updateNotice" class="neonCard hidden" role="status">
+    <div><strong data-i18n="newVersion">New version available</strong> <bdi id="updateVersion"></bdi></div>
+    <a id="updateLink" class="chip accent" referrerpolicy="no-referrer" data-i18n="downloadUpdate">Download APK</a>
+    <button id="dismissUpdate" class="iconBtn" data-aria-i18n="dismissUpdate" aria-label="Dismiss update">×</button>
+  </aside>
   <section id="screen-home" class="screen active">
     <div id="hero">
       <div id="heroShade"></div>
-      <img id="heroLogo" src="img/logo.png" alt="Subaru Music">
       <div id="heroText">
-        <div id="heroCrown">♛</div>
+        <div id="heroCrown"><svg class="uiIcon" aria-hidden="true"><use href="#i-crown"></use></svg></div>
         <div id="heroTitle">Subaru<br><span>Music</span></div>
-        <div id="heroQuote">"Keep going..."<br><small>— Subaru Natsuki</small></div>
+        <div id="heroQuote" dir="ltr">"Keep going..."<br><small>— Subaru Natsuki</small></div>
       </div>
     </div>
 
-    <button id="shufflePlayBtn" class="shufflePlay">🔀 <span data-i18n="shufflePlay">Shuffle play</span>
-      <span class="shuffleSub" data-i18n="shufflePlaySub">Random songs from your whole library</span>
-    </button>
+    <section id="homeNow" class="neonCard" aria-labelledby="homeNowTitle">
+      <div class="homeNowMeta">
+        <button id="homeOpenPlayer" class="homeArt" data-aria-i18n="openPlayer" aria-label="Open music player">
+          <img id="homeCover" alt="" class="hidden"><span id="homeCoverFallback"><svg class="uiIcon" aria-hidden="true"><use href="#i-note"></use></svg></span>
+        </button>
+        <div class="homeNowCopy">
+          <span id="homePlaybackState" class="playbackBadge" data-i18n="readyToPlay">Ready to play</span>
+          <h2 id="homeNowTitle">Subaru Music</h2>
+          <div id="homeNowArtist" data-i18n="chooseSong">Choose a song from your library</div>
+        </div>
+        <button id="homeFav" class="iconBtn" data-aria-i18n="favourites" aria-label="Favourites" aria-pressed="false" disabled><svg class="uiIcon" aria-hidden="true"><use href="#i-heart"></use></svg></button>
+      </div>
+      <div class="homeSeekRow" dir="ltr">
+        <input id="homeSeek" class="mediaSeek" type="range" min="0" max="1000" value="0" data-aria-i18n="seekAudio" aria-label="Music position" disabled>
+        <div class="playbackTimes"><span id="homeCur">0:00</span><span id="homeDur">0:00</span></div>
+      </div>
+      <div class="homeControls" dir="ltr">
+        <button id="homeShuffle" class="iconBtn" data-aria-i18n="shufflePlay" aria-label="Shuffle" aria-pressed="false"><svg class="uiIcon" aria-hidden="true"><use href="#i-shuffle"></use></svg></button>
+        <button id="homePrev" class="iconBtn" data-aria-i18n="previous" aria-label="Previous" disabled><svg class="uiIcon" aria-hidden="true"><use href="#i-prev"></use></svg></button>
+        <button id="homePlay" class="neonPlay" aria-label="Play"><svg class="uiIcon" aria-hidden="true"><use href="#i-play"></use></svg></button>
+        <button id="homeNext" class="iconBtn" data-aria-i18n="next" aria-label="Next" disabled><svg class="uiIcon" aria-hidden="true"><use href="#i-next"></use></svg></button>
+        <button id="homeRepeat" class="iconBtn" data-aria-i18n="repeatOff" aria-label="Repeat off"><svg class="uiIcon" aria-hidden="true"><use href="#i-repeat"></use></svg><sup class="hidden">1</sup></button>
+      </div>
+    </section>
 
     <div class="sectionHead"><span data-i18n="yourLibrary">Your Library</span>
       <button class="seeAll" data-goto="library"><span data-i18n="seeAll">See All</span> →</button>
     </div>
     <div id="libTiles">
-      <button class="libTile" data-tile="songs"><span class="tileIcon">♫</span>
+      <button class="libTile" data-tile="songs"><span class="tileIcon"><svg class="uiIcon" aria-hidden="true"><use href="#i-note"></use></svg></span>
         <span class="tileName" data-i18n="songsTile">Songs</span><span class="tileCount" id="tileSongs"></span></button>
-      <button class="libTile" data-tile="albums"><span class="tileIcon">💿</span>
+      <button class="libTile" data-tile="albums"><span class="tileIcon"><svg class="uiIcon" aria-hidden="true"><use href="#i-disc"></use></svg></span>
         <span class="tileName" data-i18n="albums">Albums</span><span class="tileCount" id="tileAlbums"></span></button>
-      <button class="libTile" data-tile="artists"><span class="tileIcon">🎤</span>
+      <button class="libTile" data-tile="artists"><span class="tileIcon"><svg class="uiIcon" aria-hidden="true"><use href="#i-artist"></use></svg></span>
         <span class="tileName" data-i18n="artists">Artists</span><span class="tileCount" id="tileArtists"></span></button>
-      <button class="libTile" data-tile="playlists"><span class="tileIcon">☰</span>
+      <button class="libTile" data-tile="playlists"><span class="tileIcon"><svg class="uiIcon" aria-hidden="true"><use href="#i-list"></use></svg></span>
         <span class="tileName" data-i18n="playlists">Playlists</span><span class="tileCount" id="tilePlaylists"></span></button>
     </div>
 
@@ -53,15 +102,15 @@
       <button id="scanHomeBtn" class="chip accent">🔍 <span data-i18n="scanDevice">Scan device</span></button>
     </div>
 
-    <div class="homeSection" id="secForYou">
-      <div class="sectionHead"><span>✨ <span data-i18n="forYou">For you</span></span>
-        <button class="seeAll" id="refreshSuggestBtn">↻</button></div>
-      <div id="forYouList" class="trackList"></div>
-    </div>
     <div class="homeSection" id="secRecent">
-      <div class="sectionHead"><span>◷ <span data-i18n="recentlyPlayed">Recently Played</span></span>
+      <div class="sectionHead"><span class="sectionTitle"><svg class="uiIcon" aria-hidden="true"><use href="#i-clock"></use></svg> <span data-i18n="recentlyPlayed">Recently Played</span></span>
         <button class="seeAll" data-goto="library"><span data-i18n="seeAll">See All</span> →</button></div>
       <div id="homeRecentList" class="trackList"></div>
+    </div>
+    <div class="homeSection" id="secForYou">
+      <div class="sectionHead"><span><span data-i18n="forYou">For you</span></span>
+        <button class="seeAll" id="refreshSuggestBtn">↻</button></div>
+      <div id="forYouList" class="trackList"></div>
     </div>
     <div class="homeSection" id="secMost">
       <div class="sectionHead"><span>🔥 <span data-i18n="mostPlayed">Most Played</span></span></div>
@@ -166,8 +215,10 @@
       <div id="storageStats" class="storageStats"></div>
       <div class="about">
         <img id="aboutLogo" src="img/logo.png" alt="Subaru Music">
-        <div class="aboutTitle">☾ Subaru Music v1.1.0</div>
-        <p data-i18n="aboutText">Offline music &amp; video player. Your songs live on your phone; only the lyrics search uses the internet, and lyrics are cached for offline use.</p>
+        <div class="aboutTitle">☾ Subaru Music <span id="installedVersion">1.2.0</span></div>
+        <button id="checkUpdateBtn" class="chip" data-i18n="checkUpdates">Check for updates</button>
+        <p id="updateCheckStatus" class="hint" role="status"></p>
+        <p data-i18n="aboutText">Offline music &amp; video player. Your songs live on your phone; only lyric search and update checks use the internet. Lyrics are cached for offline use.</p>
       </div>
     </div>
   </section>
@@ -177,11 +228,11 @@
 <!-- FULL PLAYER (opens when tapping a song / mini-player) -->
 <div id="playerSheet" class="hidden">
   <div id="playerTop">
-    <button id="playerClose" class="iconBtn big glassBtn">⌄</button>
+    <button id="playerClose" class="iconBtn big glassBtn" data-aria-i18n="closePlayer" aria-label="Close player"><svg class="uiIcon" aria-hidden="true"><use href="#i-chevron"></use></svg></button>
     <div id="playerTopTitle" data-i18n="nowPlaying">Now playing</div>
     <span class="iconBtn big"></span>
   </div>
-    <div id="npCard" class="glassCard">
+    <div id="npCard" class="glassCard neonCard">
       <div id="coverWrap">
         <div id="vinyl"></div>
         <img id="npCover" alt="">
@@ -192,28 +243,28 @@
           <div id="npTitle">—</div>
           <div id="npArtist">—</div>
         </div>
-        <button id="favBtn" class="iconBtn big" aria-label="Favourite">♡</button>
-        <button id="repeatBtn" class="iconBtn big" aria-label="Repeat">↻</button>
+        <button id="favBtn" class="iconBtn big" aria-label="Favourite"><svg class="uiIcon" aria-hidden="true"><use href="#i-heart"></use></svg></button>
+        <button id="repeatBtn" class="iconBtn big" aria-label="Repeat"><svg class="uiIcon" aria-hidden="true"><use href="#i-repeat"></use></svg><sup class="hidden">1</sup></button>
       </div>
       <canvas id="viz" width="640" height="120"></canvas>
-      <div id="seekRow">
-        <input id="seek" type="range" min="0" max="1000" value="0">
+      <div id="seekRow" dir="ltr">
+        <input id="seek" class="mediaSeek" data-aria-i18n="seekAudio" aria-label="Music position" type="range" min="0" max="1000" value="0">
         <div id="times"><span id="tCur">0:00</span><span id="tDur">0:00</span></div>
       </div>
-      <div id="controls">
-        <button id="shuffleBtn" class="iconBtn big" aria-label="Shuffle">⇄</button>
-        <button id="prevBtn" class="iconBtn big" aria-label="Previous">⏮</button>
-        <button id="playBtn" aria-label="Play/Pause"><span id="playIcon">▶</span></button>
-        <button id="nextBtn" class="iconBtn big" aria-label="Next">⏭</button>
+      <div id="controls" dir="ltr">
+        <button id="shuffleBtn" class="iconBtn big" aria-label="Shuffle"><svg class="uiIcon" aria-hidden="true"><use href="#i-shuffle"></use></svg></button>
+        <button id="prevBtn" class="iconBtn big" aria-label="Previous"><svg class="uiIcon" aria-hidden="true"><use href="#i-prev"></use></svg></button>
+        <button id="playBtn" aria-label="Play/Pause"><span id="playIcon"><svg class="uiIcon" aria-hidden="true"><use href="#i-play"></use></svg></span></button>
+        <button id="nextBtn" class="iconBtn big" aria-label="Next"><svg class="uiIcon" aria-hidden="true"><use href="#i-next"></use></svg></button>
         <button id="volBtn" class="iconBtn big" aria-label="Volume">🔊</button>
       </div>
       <div id="npActions">
-        <button id="lyricsBtn" class="chip">🎤 <span data-i18n="lyrics">Lyrics</span></button>
+        <button id="lyricsBtn" class="chip"><span data-i18n="lyrics">Lyrics</span></button>
         <button id="queueBtn" class="chip">☰ <span data-i18n="queue">Queue</span></button>
-        <button id="eqBtn" class="chip">🎚 <span data-i18n="equalizer">Equalizer</span></button>
+        <button id="eqBtn" class="chip"><span data-i18n="equalizer">Equalizer</span></button>
         <button id="speedBtn" class="chip">1.0×</button>
-        <button id="sleepBtn" class="chip">🌙 <span data-i18n="sleep">Sleep</span></button>
-        <button id="floatLyricsBtn" class="chip">🪟 <span data-i18n="floatingLyrics">Floating lyrics</span></button>
+        <button id="sleepBtn" class="chip"><span data-i18n="sleep">Sleep</span></button>
+        <button id="floatLyricsBtn" class="chip"><span data-i18n="floatingLyrics">Floating lyrics</span></button>
       </div>
       <div id="volRow" class="hidden">
         <span>🔈</span><input id="vol" type="range" min="0" max="100" value="90"><span>🔊</span>
@@ -235,10 +286,10 @@
 </div>
 
 <nav id="bottomNav" class="glass">
-  <button class="navBtn active" data-screen="home"><span class="navIcon">⌂</span><span data-i18n="home">Home</span></button>
-  <button class="navBtn" data-screen="library"><span class="navIcon">♫</span><span data-i18n="library">Library</span></button>
-  <button class="navBtn" data-screen="explore"><span class="navIcon">🎬</span><span data-i18n="videos">Videos</span></button>
-  <button class="navBtn" data-screen="settings"><span class="navIcon">⚙</span><span data-i18n="settings">Settings</span></button>
+  <button class="navBtn active" data-screen="home"><span class="navIcon"><svg class="uiIcon" aria-hidden="true"><use href="#i-home"></use></svg></span><span data-i18n="home">Home</span></button>
+  <button class="navBtn" data-screen="library"><span class="navIcon"><svg class="uiIcon" aria-hidden="true"><use href="#i-note"></use></svg></span><span data-i18n="library">Library</span></button>
+  <button class="navBtn" data-screen="explore"><span class="navIcon"><svg class="uiIcon" aria-hidden="true"><use href="#i-video"></use></svg></span><span data-i18n="videos">Videos</span></button>
+  <button class="navBtn" data-screen="settings"><span class="navIcon"><svg class="uiIcon" aria-hidden="true"><use href="#i-settings"></use></svg></span><span data-i18n="settings">Settings</span></button>
 </nav>
 
 <!-- LYRICS SHEET -->
@@ -271,29 +322,31 @@
 <!-- VIDEO PLAYER -->
 <div id="videoPlayer" class="hidden">
   <video id="videoEl" playsinline></video>
-  <div id="vTapLayer"></div>
+  <div id="videoCaptions" aria-hidden="true" class="hidden"></div>
+  <div id="vTapLayer" aria-hidden="true"></div>
+  <div id="videoStatus" role="status" class="hidden"></div>
   <div id="vCenterFlash" class="hidden">▶</div>
   <div id="vSeekFlash" class="hidden"></div>
   <div id="videoTop">
-    <button id="videoBack" class="iconBtn big glassBtn">←</button>
-    <div id="videoTitle"></div>
-    <button id="vSubsTop" class="chip glassBtn">CC</button>
+    <button id="videoBack" class="iconBtn big glassBtn" data-aria-i18n="closeVideo" aria-label="Close video">←</button>
+    <div id="videoTitle"><small data-i18n="videos">Videos</small><span id="videoName"></span></div>
+    <button id="vSubsTop" class="chip glassBtn" data-aria-i18n="subtitles" aria-label="Subtitles" aria-controls="subPanel" aria-expanded="false">CC</button>
   </div>
   <div id="videoControls">
-    <div class="vGlass">
-      <div id="videoSeekRow">
+    <div class="vGlass neonCard">
+      <div id="videoSeekRow" dir="ltr">
         <span id="vCur">0:00</span>
-        <input id="vSeek" type="range" min="0" max="1000" value="0">
+        <input id="vSeek" type="range" class="mediaSeek" data-aria-i18n="seekVideo" aria-label="Video position" min="0" max="1000" value="0">
         <span id="vDur">0:00</span>
       </div>
-      <div id="videoBtnRow">
-        <button id="vBack10" class="vBtn">⏪<small>10</small></button>
-        <button id="vPlay" class="vPlayBtn">▶</button>
-        <button id="vFwd10" class="vBtn">⏩<small>10</small></button>
+      <div id="videoBtnRow" dir="ltr">
+        <button id="vBack10" class="vBtn" data-aria-i18n="backTen" aria-label="Back 10 seconds">−10</button>
+        <button id="vPlay" class="vPlayBtn neonPlay" aria-label="Play"><svg class="uiIcon" aria-hidden="true"><use href="#i-play"></use></svg></button>
+        <button id="vFwd10" class="vBtn" data-aria-i18n="forwardTen" aria-label="Forward 10 seconds">+10</button>
         <span class="vSpacer"></span>
         <button id="vSpeed" class="chip glassBtn">1.0×</button>
-        <button id="vSubs" class="chip glassBtn">CC</button>
-        <button id="vFull" class="vBtn">⛶</button>
+        <button id="vMute" class="vBtn" aria-label="Mute" aria-pressed="false">♪</button>
+        <button id="vFull" class="vBtn" aria-label="Fullscreen" aria-pressed="false">⛶</button>
       </div>
       <div id="subPanel" class="hidden">
         <div class="subRow">
@@ -333,6 +386,8 @@
 <audio id="audioEl" preload="metadata"></audio>
 
 <script src="js/id3.js"></script>
+<script src="js/playback.js"></script>
+<script src="js/updates.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

@@ -74,6 +74,14 @@ public class PlaybackService extends Service {
         long durationMs = 0;
     }
 
+    private static PlaybackService active;
+    private static boolean appVisible;
+    public static void setAppVisible(boolean visible) {
+        appVisible = visible;
+        if (active != null) active.updateOverlay();
+    }
+    public static boolean widgetHasTrack() { return active != null && active.current() != null; }
+
     private MediaPlayer player;
     private MediaSession session;
     private Equalizer equalizer;
@@ -108,6 +116,11 @@ public class PlaybackService extends Service {
 
     private LyricsOverlay lyricsOverlay;
     private boolean overlayEnabled = false;
+    private void updateOverlay() {
+        if (lyricsOverlay == null) return;
+        if (overlayEnabled && !appVisible && current() != null) lyricsOverlay.show();
+        else lyricsOverlay.hide();
+    }
 
     // crossfade: a second player pre-loads the next track and fades into it
     private float crossfadeSec = 0f;
@@ -136,6 +149,7 @@ public class PlaybackService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        active = this;
         audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         createChannel();
         player = new MediaPlayer();
@@ -149,11 +163,11 @@ public class PlaybackService extends Service {
             prepared = true;
             Track t = current();
             if (t != null) t.durationMs = mp.getDuration();
-            applyRate();
             applyVolume();
             applyEq();
             updateSessionMetadata();
             if (wantPlay) startPlayback();
+            else { savePrefs(); SubaruWidgetProvider.updateAll(this); }
             updateNotification();
             emitState();
             prepareNext();
@@ -184,7 +198,6 @@ public class PlaybackService extends Service {
                 try { return prepared ? player.getCurrentPosition() : 0; }
                 catch (Exception e) { return 0; }
             }
-            @Override public boolean isPlaying() { return PlaybackService.this.isPlaying(); }
             @Override public void onOverlayClosedByUser() {
                 overlayEnabled = false;
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
@@ -195,7 +208,7 @@ public class PlaybackService extends Service {
         overlayEnabled = getSharedPreferences(PREFS, MODE_PRIVATE)
                 .getBoolean("floatingLyrics", false);
         startForegroundWith(buildNotification());
-        if (overlayEnabled) lyricsOverlay.show();
+        updateOverlay();
     }
 
     @Override
@@ -251,10 +264,7 @@ public class PlaybackService extends Service {
                     overlayEnabled = intent.getBooleanExtra("enabled", false);
                     getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                             .putBoolean("floatingLyrics", overlayEnabled).apply();
-                    if (lyricsOverlay != null) {
-                        if (overlayEnabled) lyricsOverlay.show();
-                        else lyricsOverlay.hide();
-                    }
+                    updateOverlay();
                     emitState();
                     break;
                 case ACTION_STOP:
@@ -275,12 +285,16 @@ public class PlaybackService extends Service {
     @Override
     public void onDestroy() {
         handler.removeCallbacks(ticker);
+        handler.removeCallbacks(seekRefresh);
         if (lyricsOverlay != null) lyricsOverlay.hide();
         handler.removeCallbacks(fadeStep);
         if (nextPlayer != null) { try { nextPlayer.release(); } catch (Exception ignored) { } }
         if (equalizer != null) { try { equalizer.release(); } catch (Exception ignored) {} }
         if (session != null) { session.setActive(false); session.release(); }
         if (player != null) { try { player.release(); } catch (Exception ignored) {} }
+        active = null;
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("playing", false).apply();
+        SubaruWidgetProvider.updateAll(this);
         super.onDestroy();
     }
 
@@ -311,6 +325,7 @@ public class PlaybackService extends Service {
         if (queue.isEmpty()) { index = -1; emitState(); return; }
         index = Math.max(0, Math.min(startIndex, queue.size() - 1));
         loadCurrent(autoplay);
+        updateOverlay();
     }
 
     private void loadCurrent(boolean autoplay) {
@@ -424,8 +439,12 @@ public class PlaybackService extends Service {
         if (!prepared) return;
         try { player.seekTo((int) Math.max(0, pos)); } catch (Exception ignored) { }
         updateSessionState();
+        handler.removeCallbacks(seekRefresh);
+        handler.postDelayed(seekRefresh, 300);
         emitState();
     }
+
+    private final Runnable seekRefresh = () -> { savePrefs(); SubaruWidgetProvider.updateAll(this); emitState(); };
 
     private void applyRate() {
         if (!prepared) return;
@@ -784,7 +803,7 @@ public class PlaybackService extends Service {
             o.put("shuffle", shuffle);
             o.put("repeat", repeat);
             o.put("rate", rate);
-            o.put("overlay", overlayEnabled && lyricsOverlay != null && lyricsOverlay.isShowing());
+            o.put("overlay", overlayEnabled && LyricsOverlay.canDraw(this));
             lastStateJson = o.toString();
             if (listener != null) listener.onPlaybackState(lastStateJson);
         } catch (Exception ignored) { }
