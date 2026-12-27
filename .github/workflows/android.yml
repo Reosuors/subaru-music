@@ -197,22 +197,21 @@ jobs:
           PY
       - name: Apply custom icon and splash
         run: |
-          base64 -d assets/icon.png.b64 > /tmp/icon.png
-          base64 -d assets/splash-port.png.b64 > /tmp/splash-port.png
-          base64 -d assets/splash-land.png.b64 > /tmp/splash-land.png
           RES=android/app/src/main/res
           # Remove adaptive-icon XMLs so the custom PNG icon is used on all devices
           rm -f $RES/mipmap-anydpi-v26/ic_launcher.xml $RES/mipmap-anydpi-v26/ic_launcher_round.xml
+          # density-sized icons keep the APK small
           for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
-            cp /tmp/icon.png $RES/mipmap-$d/ic_launcher.png
-            cp /tmp/icon.png $RES/mipmap-$d/ic_launcher_round.png
-            cp /tmp/icon.png $RES/mipmap-$d/ic_launcher_foreground.png
+            for n in ic_launcher ic_launcher_round ic_launcher_foreground; do
+              cp assets/icon-$d.png $RES/mipmap-$d/$n.png
+            done
           done
+          base64 -d assets/splash-port.png.b64 > /tmp/splash-port.png
+          base64 -d assets/splash-land.png.b64 > /tmp/splash-land.png
           cp /tmp/splash-port.png $RES/drawable/splash.png
-          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
-            cp /tmp/splash-port.png $RES/drawable-port-$d/splash.png
-            cp /tmp/splash-land.png $RES/drawable-land-$d/splash.png
-          done
+          mkdir -p $RES/drawable-land-xxxhdpi
+          cp /tmp/splash-land.png $RES/drawable-land-xxxhdpi/splash.png
+          du -sh $RES/mipmap-* $RES/drawable/splash.png
       - run: ./android/gradlew -p android assembleDebug
       - uses: actions/upload-artifact@v4
         with:
