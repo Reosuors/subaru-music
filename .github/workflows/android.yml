@@ -168,7 +168,7 @@ jobs:
               src = re.sub(r'(?m)^(package [^\n]+\n)',
                            r'\1\nimport com.reosuors.subarumusic.SubaruNativePlugin;\n',
                            src, count=1)
-          if 'SubaruNativePlugin' not in src:
+          if 'registerPlugin(SubaruNativePlugin.class)' not in src:
               if 'onCreate' in src:
                   src = re.sub(r'(super\.onCreate\([^;]*\);)',
                                r'registerPlugin(SubaruNativePlugin.class);\n        \1',
