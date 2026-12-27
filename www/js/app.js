@@ -2254,6 +2254,11 @@ function initUi() {
   };
   applyVideoQuality();
   buildVideoPanel();
+  const splash = $('splash');
+  if (splash) setTimeout(() => {
+    splash.classList.add('done');
+    setTimeout(() => splash.remove(), 500);
+  }, 900);
   renderSettingsRows();
   renderPlaylistCards();
   renderSearch();

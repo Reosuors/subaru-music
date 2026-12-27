@@ -2,10 +2,16 @@ name: Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      preview:
+        description: "Build the preview variant (separate app id, installs beside the official app)"
+        type: boolean
+        default: false
   pull_request:
   push:
     branches:
       - main
+      - 'review/**'
 
 concurrency:
   group: android-apk
@@ -19,6 +25,25 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+      - name: Choose build variant
+        run: |
+          preview=false
+          case "${{ github.ref_name }}" in review/*) preview=true ;; esac
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.preview }}" = "true" ]; then preview=true; fi
+          echo "PREVIEW=$preview" >> "$GITHUB_ENV"
+          echo "build variant preview=$preview ref=${{ github.ref_name }}"
+      - name: Apply preview variant (own app id so it installs beside the official app)
+        if: env.PREVIEW == 'true'
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          p = pathlib.Path('capacitor.config.json')
+          c = json.loads(p.read_text())
+          c['appId'] = 'com.reosuors.subarumusic.preview'
+          c['appName'] = 'Subaru Music Preview'
+          p.write_text(json.dumps(c, indent=2) + '\n')
+          print('preview variant:', c)
+          PY
       # The GitHub runner image already includes the Android SDK (platforms,
       # build-tools, accepted licences), so no SDK setup step is needed.
       - name: Show Android SDK contents
@@ -85,11 +110,11 @@ jobs:
               s = s.replace('<application', add + '    <application', 1)
           components = '''
               <service
-                  android:name=".PlaybackService"
+                  android:name="com.reosuors.subarumusic.PlaybackService"
                   android:exported="false"
                   android:foregroundServiceType="mediaPlayback" />
               <receiver
-                  android:name=".SubaruWidgetProvider"
+                  android:name="com.reosuors.subarumusic.SubaruWidgetProvider"
                   android:exported="true"
                   android:label="Subaru Music">
                   <intent-filter>
@@ -133,9 +158,16 @@ jobs:
                          'android.intent.action.SEND', 'audio/*', 'video/*'):
               assert needle in final, f'manifest injection missing {needle}'
           # --- MainActivity: register the Capacitor plugin ---
-          ma = pathlib.Path(
-              'android/app/src/main/java/com/reosuors/subarumusic/MainActivity.java')
+          appid = json.loads(
+              pathlib.Path('capacitor.config.json').read_text())['appId']
+          ma = pathlib.Path('android/app/src/main/java/'
+                            + appid.replace('.', '/') + '/MainActivity.java')
           src = ma.read_text()
+          if (appid != 'com.reosuors.subarumusic'
+                  and 'import com.reosuors.subarumusic.SubaruNativePlugin;' not in src):
+              src = re.sub(r'(?m)^(package [^\n]+\n)',
+                           r'\1\nimport com.reosuors.subarumusic.SubaruNativePlugin;\n',
+                           src, count=1)
           if 'SubaruNativePlugin' not in src:
               if 'onCreate' in src:
                   src = re.sub(r'(super\.onCreate\([^;]*\);)',

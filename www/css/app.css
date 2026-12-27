@@ -549,13 +549,14 @@ body.homeVisible #miniPlayer{display:none}
 #vPrevNext{display:flex;justify-content:flex-end;gap:14px;margin-top:6px}
 #videoPlayer.controlsHidden #videoTop{opacity:0;transform:translateY(-12px);pointer-events:none}
 #videoPlayer.controlsHidden #videoControls{opacity:0;transform:translateY(16px);pointer-events:none}
-#videoPlayer.locked #videoControls{opacity:0;pointer-events:none}
+/* locked: everything hides except the lock itself */
 #videoPlayer.locked #videoTop{opacity:0;pointer-events:none}
-#videoPlayer.locked #vLock{opacity:1;pointer-events:auto}
-#videoPlayer.locked::after{content:"";position:absolute;inset:0;z-index:7}
-#vLock{position:absolute;z-index:8;inset-inline-start:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);
-  display:none;background:rgba(20,9,34,.8);border:1px solid var(--line)}
-#videoPlayer.locked #vLock{display:grid}
+#videoPlayer.locked #videoControls > *:not(#videoBtnRow){opacity:0;pointer-events:none}
+#videoPlayer.locked #videoBtnRow > *:not(#vLock){opacity:0;pointer-events:none}
+#videoPlayer.locked #videoBtnRow{justify-content:flex-start}
+#videoPlayer.locked #vTapLayer{pointer-events:none}
+#videoPlayer.locked #vLock{color:var(--pink);filter:drop-shadow(0 0 10px var(--glowPink))}
+#vLock.on{color:var(--pink)}
 #vCenterFlash{position:absolute;inset:0;z-index:4;display:grid;place-items:center;color:#fff;
   pointer-events:none;animation:vFlash .5s ease both}
 #vCenterFlash .uiIcon{width:74px;height:74px;filter:drop-shadow(0 0 30px rgba(168,85,247,.8))}
@@ -607,3 +608,12 @@ button:disabled{opacity:.45;cursor:default}
 /* tighter chips where five must fit one row */
 #eqPresets .chip{padding:7px 13px;font-size:12.5px}
 #sortRow .chip{padding:7px 12px;font-size:12.5px}
+
+/* ---------------- launch splash (reference artwork) ---------------- */
+#splash{position:fixed;inset:0;z-index:300;background:#09021a url('../img/splash.jpg') center/cover no-repeat;
+  display:grid;place-items:end center;transition:opacity .38s ease,visibility .38s ease}
+#splash.done{opacity:0;visibility:hidden;pointer-events:none}
+#splash i{display:block;width:44%;height:5px;border-radius:99px;margin-bottom:6.2dvh;
+  background:linear-gradient(90deg,#a05aff,#ff2d78);transform-origin:left center;
+  animation:splashFill 1.1s ease-out both}
+@keyframes splashFill{from{transform:scaleX(.06)}to{transform:scaleX(1)}}
