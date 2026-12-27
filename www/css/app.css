@@ -860,3 +860,9 @@ input.vSeek::-moz-range-thumb{width:14px;height:14px;border-radius:50%;backgroun
    floats over the picture while watching */
 .vRail{transition:opacity .3s ease}
 #videoPlayer.controlsHidden .vRail{opacity:0;pointer-events:none}
+
+/* landscape: with the controls up, the caption box sits above the seek band
+   instead of behind it */
+@media (orientation:landscape){
+  #videoPlayer:not(.controlsHidden) #videoCaptions{bottom:30vh!important}
+}
