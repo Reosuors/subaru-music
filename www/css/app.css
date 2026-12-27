@@ -617,7 +617,8 @@ button:disabled{opacity:.45;cursor:default}
 /* ================= video player rebuilt on the reference layout ================= */
 #videoPlayer{position:fixed;inset:0;z-index:60;background:#05010a;overflow:hidden}
 #videoEl{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
-@media (orientation:landscape){#videoEl{object-fit:cover}}
+/* the whole picture always shows: no cropping of the frame or burned-in subtitles */
+@media (orientation:landscape){#videoEl{object-fit:contain}}
 .vGlass{background:linear-gradient(180deg,rgba(30,13,48,.72),rgba(10,3,20,.8));
   border:1px solid rgba(198,92,255,.34);
   box-shadow:inset 0 0 0 1px rgba(255,45,120,.12),0 20px 46px -28px #000;
@@ -685,7 +686,7 @@ input.vRailRange::-moz-range-thumb{width:14px;height:14px;border-radius:50%;back
   box-shadow:none;border-radius:0;backdrop-filter:none;-webkit-backdrop-filter:none}
 #videoCaptions .cueSub{color:#ff4f96;font-size:.82em;font-weight:600}
 #videoControls{position:absolute;left:0;right:0;bottom:0;z-index:6;
-  padding:0 1.5vmin calc(env(safe-area-inset-bottom,0px) + 1.6vmin);
+  padding:0 1.5vmin calc(env(safe-area-inset-bottom,0px) + 18px);
   background:linear-gradient(0deg,rgba(4,0,10,.94),rgba(4,0,10,.5) 48%,transparent);
   transition:opacity .28s ease,transform .28s ease}
 #vSeekRow{display:flex;align-items:center;gap:clamp(8px,1.4vmin,18px)}

@@ -1437,6 +1437,7 @@ function closeVideo(restoreFocus = true) {
   clearTimeout(vHideTimer); clearTimeout(tapTimer); lastTapAt = 0;
   clearTimeout(holdTimer); holdActive = false; holdJustEnded = false;
   video.pause(); video.removeAttribute('src'); video.load();
+  nativeVideoOrientation('auto');
   detachSubTrack(); setSubtitlePanel(false);
   if (document.fullscreenElement === $('videoPlayer')) document.exitFullscreen().catch(() => {});
   $('videoPlayer').classList.add('hidden');
@@ -1509,6 +1510,10 @@ video.addEventListener('error', () => { if (curVideo) videoStatus('videoError');
 video.addEventListener('loadedmetadata', () => {
   if (video.videoWidth && video.videoHeight) {
     $('videoPlayer').style.setProperty('--vAR', (video.videoWidth / video.videoHeight).toFixed(4));
+    // follow the video: a landscape video turns the phone, a vertical one stays upright
+    if (S.settings.autoRotate) {
+      nativeVideoOrientation(video.videoWidth >= video.videoHeight ? 'landscape' : 'portrait');
+    }
   }
 }, { once: true });
 video.addEventListener('timeupdate', () => { renderVideoProgress(); rememberVideo(false); });
@@ -1542,6 +1547,10 @@ $('vFull').addEventListener('click', async () => {
   } catch (_) { toast(t('noFullscreen')); }
   showVideoControls();
 });
+function nativeVideoOrientation(mode) {
+  if (!isNative || !Native.setOrientation) return;
+  Native.setOrientation({ mode }).catch(() => {});
+}
 function lockVideoOrientation() {
   try {
     if (!S.settings.autoRotate) return;
