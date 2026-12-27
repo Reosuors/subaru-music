@@ -64,6 +64,7 @@ const I18N = {
     emptyPlaylists:'No playlists yet. Make one and add your songs to it.',
     dragHint:'Drag to move lyrics anywhere on screen',
     quality:'Quality', playbackSpeed:'Playback Speed', pip:'Picture in picture',
+    off:'Off', on:'On', seekPreview:'Seek Preview', playlist:'Playlist', brightness:'Brightness',
     lockControls:'Lock controls', unlockControls:'Unlock controls',
     styleModern:'Modern', styleClassic:'Classic', styleMinimal:'Minimal',
     qualityHigh:'High', qualityBalanced:'Balanced', qualitySaver:'Saver', videoOriginal:'Original',
@@ -123,6 +124,7 @@ const I18N = {
     emptyPlaylists:'ما في قوائم بعد. اعمل قائمة وضيف أغانيك إلها.',
     dragHint:'اسحب الكلمات لتحرّكها بأي مكان على الشاشة',
     quality:'الجودة', playbackSpeed:'سرعة التشغيل', pip:'صورة داخل صورة',
+    off:'إيقاف', on:'تشغيل', seekPreview:'معاينة البحث', playlist:'قائمة التشغيل', brightness:'السطوع',
     lockControls:'قفل الأزرار', unlockControls:'فتح الأزرار',
     styleModern:'عصري', styleClassic:'كلاسيكي', styleMinimal:'بسيط',
     qualityHigh:'عالي', qualityBalanced:'متوازن', qualitySaver:'موفّر', videoOriginal:'الأصلي',
@@ -1386,7 +1388,6 @@ function skipVideo(seconds) {
 }
 function syncVideoButtons() {
   playAppearance($('vPlay'), !video.paused);
-  $('vMute').textContent = video.muted ? '×♪' : '♪';
   $('vMute').setAttribute('aria-label', t(video.muted ? 'unmute' : 'mute'));
   $('vMute').setAttribute('aria-pressed', String(video.muted));
   const vSpeedEl = $('vSpeed');
@@ -1502,7 +1503,13 @@ function paintCaptions(track = video.querySelector('track')?.track) {
   el.replaceChildren(...cues.map(cue => {
     const line = document.createElement('span');
     line.dir = 'auto';
-    line.textContent = cue.getCueAsHTML().textContent;
+    const raw = cue.getCueAsHTML().textContent.trim();
+    const parts = raw.split('\n').map(x => x.trim()).filter(Boolean);
+    if (parts.length > 1) {
+      const main = document.createElement('span'); main.className = 'cueMain'; main.textContent = parts[0];
+      const sub = document.createElement('span'); sub.className = 'cueSub'; sub.textContent = parts.slice(1).join(' ');
+      line.append(main, sub);
+    } else line.textContent = raw;
     return line;
   }));
   el.classList.toggle('hidden', !cues.length);
@@ -2058,6 +2065,11 @@ function openDrawer() {
 }
 /* ---------------- video overlay panel ---------------- */
 function applyVideoQuality() {
+  const pill = $('vQualityLabel');
+  if (pill) {
+    const opt = QUALITY_VIDEO.find(o => o.value === S.settings.videoQuality);
+    pill.textContent = opt ? opt.label() : '';
+  }
   if (!video) return;
   const map = { original: '', '1080': '1080px', '720': '720px', '480': '480px' };
   video.style.maxHeight = map[S.settings.videoQuality] || '';
@@ -2092,6 +2104,7 @@ function buildVideoPanel() {
       quality.appendChild(b);
     });
   }
+  if (typeof buildSubRadios === 'function') buildSubRadios();
 }
 function stepVideo(delta) {
   if (!curVideo || !S.videos.length) return;
@@ -2310,3 +2323,112 @@ function initUi() {
     }).catch(() => {});
   }
 })();
+
+/* ============ video player: rails, seek preview, panel subtitles ============ */
+const SUB_LANG_LABELS = { ar: 'العربية', en: 'English', ja: '日本語', other: 'Other' };
+function paintRail(input, label) {
+  if (!input) return;
+  const min = Number(input.min || 0), max = Number(input.max || 100);
+  const pct = (Number(input.value) - min) / (max - min) * 100;
+  input.style.setProperty('--pct', pct.toFixed(1) + '%');
+  if (label) label.textContent = Math.round(pct) + '%';
+}
+function applyVideoBrightness() {
+  const el = $('vBright');
+  if (!el) return;
+  const v = Number(el.value);
+  video.style.filter = v >= 100 ? '' : 'brightness(' + (v / 100).toFixed(2) + ')';
+  S.settings.videoBrightness = v; save();
+  paintRail(el, $('vBrightVal'));
+}
+function applyVideoVolume() {
+  const el = $('vVol');
+  if (!el) return;
+  const v = Number(el.value);
+  video.volume = v / 100;
+  if (v > 0 && video.muted) video.muted = false;
+  paintRail(el, $('vVolVal'));
+}
+function drawSeekPreview() {
+  const c = $('vPreviewCanvas');
+  if (!c || !video.videoWidth) return;
+  const ctx = c.getContext('2d');
+  try { ctx.drawImage(video, 0, 0, c.width, c.height); } catch (err) { /* frame not ready */ }
+}
+function syncAutoRotatePill() {
+  const b = $('vAutoRotateBtn');
+  if (b) b.setAttribute('aria-pressed', String(!!S.settings.autoRotate));
+}
+function buildSubRadios() {
+  const host = $('vPanelSubs');
+  if (!host) return;
+  const s = subSettings();
+  const live = !!s && s.on !== false && !!s.vtt;
+  const rows = [
+    { on: !live, label: 'Off', fn: () => {
+        if (s) { s.on = false; save(); }
+        paintCaptions(); buildSubRadios();
+      } },
+    { on: live, label: s && s.vtt ? (SUB_LANG_LABELS[s.lang] || s.lang) : 'Import subtitle file', fn: () => {
+        if (!s) return;
+        if (!s.vtt) { $('fileSub').click(); return; }
+        s.on = true; save(); attachSubTrack(); buildSubRadios();
+      } }
+  ];
+  host.replaceChildren(...rows.map(row => {
+    const b = document.createElement('button');
+    b.className = 'vOpt' + (row.on ? ' on' : '');
+    b.innerHTML = '<span>' + esc(row.label) + '</span><span class="radio"></span>';
+    b.addEventListener('click', row.fn);
+    return b;
+  }));
+}
+function openVideoPanel(section) {
+  const panel = $('vPanel');
+  if (!panel) return;
+  buildVideoPanel();
+  panel.classList.remove('hidden');
+  if (section === 'quality') {
+    const q = $('vPanelQuality');
+    if (q && q.scrollIntoView) q.scrollIntoView({ block: 'nearest' });
+  }
+  showVideoControls();
+}
+$('vBright').addEventListener('input', () => { applyVideoBrightness(); showVideoControls(); });
+$('vVol').addEventListener('input', () => { applyVideoVolume(); syncVideoButtons(); showVideoControls(); });
+$('vQualityPill').addEventListener('click', () => openVideoPanel('quality'));
+$('vPlaylistBtn').addEventListener('click', () => {
+  const b = $('queueBtn');
+  if (b) b.click();
+  showVideoControls();
+});
+$('vAutoRotateBtn').addEventListener('click', () => {
+  S.settings.autoRotate = !S.settings.autoRotate;
+  save(); syncAutoRotatePill(); renderSettingsRows(); showVideoControls();
+});
+$('vSeek').addEventListener('input', () => { drawSeekPreview(); });
+video.addEventListener('loadeddata', () => drawSeekPreview());
+video.addEventListener('seeked', () => {
+  if (!vSeeking) { drawSeekPreview(); renderVideoProgress(); }
+});
+$('vBright').value = String(S.settings.videoBrightness || 100);
+paintRail($('vBright'), $('vBrightVal'));
+paintRail($('vVol'), $('vVolVal'));
+syncAutoRotatePill();
+
+/* keep the new header in sync when a video opens */
+const baseOpenVideo2 = openVideo;
+openVideo = function (v) {
+  const out = baseOpenVideo2(v);
+  const thumb = $('vThumbImg');
+  const cover = coverUrl(v);
+  if (thumb) {
+    if (cover) { thumb.src = cover; thumb.parentElement.classList.remove('hidden'); }
+    else { thumb.removeAttribute('src'); thumb.parentElement.classList.add('hidden'); }
+  }
+  $('vVol').value = String(Math.round((video.muted ? 0 : video.volume) * 100));
+  paintRail($('vVol'), $('vVolVal'));
+  syncAutoRotatePill();
+  buildSubRadios();
+  return out;
+};
