@@ -97,6 +97,8 @@
       <button id="homePlay" class="heroPlay" aria-label="Play"><svg class="uiIcon" aria-hidden="true"><use href="#i-play"></use></svg></button>
     </section>
 
+    <div id="heroDots" class="heroDots" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
+
     <section id="homeNow" class="card nowBar">
       <div class="nowSeek">
         <input id="homeSeek" class="mediaSeek" type="range" min="0" max="1000" value="0" data-aria-i18n="seekAudio" aria-label="Music position" disabled>
@@ -520,10 +522,11 @@
       <button id="vQualityPill" class="vPill"><span id="vQualityLabel">1080p</span><svg class="uiIcon"><use href="#i-chevron-down"></use></svg></button>
       <button id="vSubsTop" class="vRound" data-aria-i18n="subtitles" aria-label="Subtitles" aria-controls="subPanel" aria-expanded="false"><svg class="uiIcon"><use href="#i-cc"></use></svg></button>
       <button id="vMenu" class="vRound" aria-label="Playback settings"><svg class="uiIcon"><use href="#i-settings"></use></svg></button>
-      <button id="vLock" class="vRound" aria-label="Lock controls" aria-pressed="false"><svg class="uiIcon"><use href="#i-lock"></use></svg></button>
       <button id="vFull" class="vRound" aria-label="Fullscreen" aria-pressed="false"><svg class="uiIcon"><use href="#i-fullscreen"></use></svg></button>
     </div>
   </div>
+
+  <button id="vLock" class="vRound vLockFloat" aria-label="Lock controls" aria-pressed="false"><svg class="uiIcon"><use href="#i-lock"></use></svg></button>
 
   <div id="vBrightRail" class="vRail vGlass">
     <span class="vRailIcon" aria-hidden="true"><svg class="uiIcon"><use href="#i-sun"></use></svg></span>
@@ -544,6 +547,7 @@
     <div id="vPanelQuality" class="vList"></div>
     <div class="vPanelHead"><svg class="uiIcon"><use href="#i-cc"></use></svg><span data-i18n="subtitles">Subtitles</span></div>
     <div id="vPanelSubs" class="vList"></div>
+    <button id="vLockRow" class="vOpt" aria-label="Lock controls"><span>Lock controls</span><svg class="uiIcon" style="width:15px;height:15px;margin-inline-start:auto;opacity:.8"><use href="#i-lock"></use></svg></button>
     <button id="vPip" class="vOpt hidden" data-aria-i18n="pip" aria-label="Picture in picture"><span>Picture in picture</span><svg class="uiIcon" style="width:15px;height:15px;margin-inline-start:auto;opacity:.8"><use href="#i-pip"></use></svg></button>
     <div id="subPanel" class="hidden">
       <div class="subRow">

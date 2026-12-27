@@ -2234,6 +2234,7 @@ function initUi() {
     panel.classList.toggle('hidden', !open);
     showVideoControls();
   });
+  on('vLockRow', () => { $('vLock').click(); });
   on('vLock', e => {
     const player = $('videoPlayer');
     const locked = player.classList.toggle('locked');

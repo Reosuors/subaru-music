@@ -732,3 +732,20 @@ input.vSeek::-moz-range-thumb{width:14px;height:14px;border-radius:50%;backgroun
 #videoPlayer.locked #vSeekRow,#videoPlayer.locked #vPlaylistBtn,#videoPlayer.locked #vCenterBtns,
 #videoPlayer.locked #vAutoRotateBtn{opacity:0;pointer-events:none}
 #videoPlayer.controlsHidden #videoCaptions{bottom:calc(env(safe-area-inset-bottom,0px) + 5vmin)}
+
+
+/* ---- match the reference: no transport block on Home, image-first hero ---- */
+#homeNow{display:none!important}
+.heroBadge{display:none}
+#homeFav{display:none}
+#heroText{padding-bottom:14px}
+#homeNowTitle{font-size:26px}
+.heroDots{display:flex;justify-content:center;gap:6px;margin:-6px 0 14px}
+.heroDots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.22)}
+.heroDots i.on{background:var(--pink);box-shadow:0 0 10px var(--glowPink);width:18px;border-radius:99px}
+/* lock lives in the settings panel; the floating lock only shows while locked */
+.vLockFloat{display:none;position:absolute;top:calc(env(safe-area-inset-top,0px) + 2vmin);
+  right:2vmin;z-index:9;color:var(--pink);border-color:rgba(255,45,120,.6);
+  background:rgba(20,8,34,.8);box-shadow:0 0 22px -6px var(--glowPink)}
+#videoPlayer.locked .vLockFloat{display:grid}
+#videoPlayer.locked #videoTop{opacity:0;pointer-events:none}
