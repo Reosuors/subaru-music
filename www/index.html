@@ -502,6 +502,7 @@
 
 <div id="videoPlayer" class="hidden">
   <video id="videoEl" playsinline></video>
+  <div id="vFrame" aria-hidden="true"><i class="vCorner tl"></i><i class="vCorner tr"></i><i class="vCorner bl"></i><i class="vCorner br"></i></div>
   <div id="videoCaptions" aria-hidden="true" class="hidden"></div>
   <div id="vTapLayer" aria-hidden="true"></div>
   <div id="videoStatus" role="status" class="hidden"></div>
@@ -509,7 +510,8 @@
   <div id="vSeekFlash" class="hidden"></div>
   <div id="vHoldFlash" class="hidden">2×</div>
 
-  <div id="videoTop" class="vGlass">
+  <div id="videoTop">
+    <div id="vTitleCapsule" class="vGlass">
     <button id="videoBack" class="vRound" data-aria-i18n="closeVideo" aria-label="Close video"><svg class="uiIcon"><use href="#i-arrow-left"></use></svg></button>
     <div id="vTopInfo">
       <span id="vThumb"><img id="vThumbImg" alt=""></span>
@@ -518,7 +520,8 @@
         <span id="vTitleSub"></span>
       </span>
     </div>
-    <div id="vTopRight">
+    </div>
+    <div id="vTopRight" class="vGlass">
       <button id="vQualityPill" class="vPill"><span id="vQualityLabel">1080p</span><svg class="uiIcon"><use href="#i-chevron-down"></use></svg></button>
       <button id="vSubsTop" class="vRound" data-aria-i18n="subtitles" aria-label="Subtitles" aria-controls="subPanel" aria-expanded="false"><svg class="uiIcon"><use href="#i-cc"></use></svg></button>
       <button id="vMenu" class="vRound" aria-label="Playback settings"><svg class="uiIcon"><use href="#i-settings"></use></svg></button>
@@ -547,8 +550,7 @@
     <div id="vPanelQuality" class="vList"></div>
     <div class="vPanelHead"><svg class="uiIcon"><use href="#i-cc"></use></svg><span data-i18n="subtitles">Subtitles</span></div>
     <div id="vPanelSubs" class="vList"></div>
-    <button id="vLockRow" class="vOpt" aria-label="Lock controls"><span>Lock controls</span><svg class="uiIcon" style="width:15px;height:15px;margin-inline-start:auto;opacity:.8"><use href="#i-lock"></use></svg></button>
-    <button id="vPip" class="vOpt hidden" data-aria-i18n="pip" aria-label="Picture in picture"><span>Picture in picture</span><svg class="uiIcon" style="width:15px;height:15px;margin-inline-start:auto;opacity:.8"><use href="#i-pip"></use></svg></button>
+    <button id="vPip" class="hidden" data-aria-i18n="pip" aria-label="Picture in picture" hidden></button>
     <div id="subPanel" class="hidden">
       <div class="subRow">
         <button id="subImportBtn" class="pill accent"><svg class="uiIcon"><use href="#i-import"></use></svg> <span data-i18n="importSubs">Subtitle file (.srt/.vtt)</span></button>
@@ -570,7 +572,7 @@
   </div>
 
   <div id="videoControls">
-    <div id="vSeekRow">
+    <div id="vSeekRow" class="vSeekBand">
       <div id="vSeekPreview">
         <span class="vSeekLabel" data-i18n="seekPreview">Seek Preview</span>
         <span class="vSeekThumb"><canvas id="vPreviewCanvas" width="192" height="108"></canvas><i class="vSeekArrow" aria-hidden="true"></i></span>

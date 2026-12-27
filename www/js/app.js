@@ -2078,7 +2078,7 @@ function buildVideoPanel() {
   const speeds = $('vPanelSpeed');
   if (speeds) {
     speeds.innerHTML = '';
-    RATES.forEach(v => {
+    [0.5, 1, 1.5, 2].forEach(v => {
       const b = document.createElement('button');
       b.className = 'vOpt' + (Math.abs(video.playbackRate - v) < 0.01 ? ' on' : '');
       b.innerHTML = `<span>${v.toFixed(2).replace(/0$/, '')}x</span><span class="radio"></span>`;
@@ -2093,7 +2093,7 @@ function buildVideoPanel() {
   const quality = $('vPanelQuality');
   if (quality) {
     quality.innerHTML = '';
-    QUALITY_VIDEO.forEach(o => {
+    QUALITY_VIDEO.filter(o => o.value !== 'original').forEach(o => {
       const b = document.createElement('button');
       b.className = 'vOpt' + (S.settings.videoQuality === o.value ? ' on' : '');
       b.innerHTML = `<span>${o.label()}</span><span class="radio"></span>`;
@@ -2235,6 +2235,17 @@ function initUi() {
     showVideoControls();
   });
   on('vLockRow', () => { $('vLock').click(); });
+  const longPress = (id, fn) => {
+    const el = $(id);
+    if (!el) return;
+    let timer = 0;
+    const start = () => { clearTimeout(timer); timer = setTimeout(fn, 550); };
+    const stop = () => clearTimeout(timer);
+    for (const ev of ['pointerdown', 'touchstart']) el.addEventListener(ev, start);
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave', 'touchend']) el.addEventListener(ev, stop);
+  };
+  longPress('vMenu', () => $('vLock').click());
+  longPress('vFull', () => { if (video.requestPictureInPicture) video.requestPictureInPicture().catch(() => {}); });
   on('vLock', e => {
     const player = $('videoPlayer');
     const locked = player.classList.toggle('locked');
@@ -2332,7 +2343,7 @@ function paintRail(input, label) {
   const min = Number(input.min || 0), max = Number(input.max || 100);
   const pct = (Number(input.value) - min) / (max - min) * 100;
   input.style.setProperty('--pct', pct.toFixed(1) + '%');
-  if (label) label.textContent = Math.round(pct) + '%';
+  if (label) label.textContent = Math.round(Number(input.value)) + '%';
 }
 function applyVideoBrightness() {
   const el = $('vBright');
