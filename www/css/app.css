@@ -864,5 +864,6 @@ input.vSeek::-moz-range-thumb{width:14px;height:14px;border-radius:50%;backgroun
 /* landscape: with the controls up, the caption box sits above the seek band
    instead of behind it */
 @media (orientation:landscape){
-  #videoPlayer:not(.controlsHidden) #videoCaptions{bottom:30vh!important}
+  #videoCaptions{bottom:34vh!important}
+  #videoPlayer.controlsHidden #videoCaptions{bottom:calc(env(safe-area-inset-bottom,0px) + 18px)!important}
 }
