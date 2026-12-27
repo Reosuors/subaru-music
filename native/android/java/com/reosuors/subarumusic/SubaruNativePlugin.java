@@ -735,6 +735,17 @@ public class SubaruNativePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setVirtualizer(PluginCall call) {
+        Intent i = new Intent(PlaybackService.ACTION_VIRTUALIZER);
+        Boolean on = call.getBoolean("on", false);
+        Double strength = call.getDouble("strength", 0.4);
+        i.putExtra("on", on != null && on);
+        i.putExtra("strength", (float) (strength != null ? strength : 0.4));
+        PlaybackService.send(getContext(), i);
+        call.resolve();
+    }
+
+    @PluginMethod
     public void setCrossfade(PluginCall call) {
         Intent i = new Intent(PlaybackService.ACTION_CROSSFADE);
         Double sec = call.getDouble("seconds", 0.0);

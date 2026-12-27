@@ -18,6 +18,7 @@ import android.media.MediaMetadata;
 import android.media.MediaPlayer;
 import android.media.PlaybackParams;
 import android.media.audiofx.Equalizer;
+import android.media.audiofx.Virtualizer;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.net.Uri;
@@ -56,6 +57,7 @@ public class PlaybackService extends Service {
     public static final String ACTION_SHUFFLE = "com.reosuors.subarumusic.SHUFFLE";
     public static final String ACTION_REPEAT = "com.reosuors.subarumusic.REPEAT";
     public static final String ACTION_EQ = "com.reosuors.subarumusic.EQ";
+    public static final String ACTION_VIRTUALIZER = "com.reosuors.subarumusic.VIRTUALIZER";
     public static final String ACTION_STOP = "com.reosuors.subarumusic.STOP";
     public static final String ACTION_INIT = "com.reosuors.subarumusic.INIT";
     public static final String ACTION_LYRICS_OVERLAY = "com.reosuors.subarumusic.LYRICS_OVERLAY";
@@ -85,6 +87,7 @@ public class PlaybackService extends Service {
     private MediaPlayer player;
     private MediaSession session;
     private Equalizer equalizer;
+    private Virtualizer virtualizer;
     private AudioManager audioManager;
     private AudioFocusRequest focusRequest;
     private boolean resumeOnFocusGain = false;
@@ -98,6 +101,8 @@ public class PlaybackService extends Service {
     private float rate = 1.0f;
     private float volume = 0.9f;
     private float[] eqGainsDb = new float[0];
+    private boolean virtOn = false;
+    private float virtStrength = 0.4f;
     private final Random random = new Random();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private int tickCount = 0;
@@ -253,6 +258,11 @@ public class PlaybackService extends Service {
                     applyEq();
                     break;
                 }
+                case ACTION_VIRTUALIZER:
+                    virtOn = intent.getBooleanExtra("on", false);
+                    virtStrength = intent.getFloatExtra("strength", 0.4f);
+                    applyVirtualizer();
+                    break;
                 case ACTION_CROSSFADE:
                     crossfadeSec = Math.max(0f, Math.min(12f,
                             intent.getFloatExtra("seconds", 0f)));
@@ -290,6 +300,7 @@ public class PlaybackService extends Service {
         handler.removeCallbacks(fadeStep);
         if (nextPlayer != null) { try { nextPlayer.release(); } catch (Exception ignored) { } }
         if (equalizer != null) { try { equalizer.release(); } catch (Exception ignored) {} }
+        if (virtualizer != null) { try { virtualizer.release(); } catch (Exception ignored) {} }
         if (session != null) { session.setActive(false); session.release(); }
         if (player != null) { try { player.release(); } catch (Exception ignored) {} }
         active = null;
@@ -476,6 +487,21 @@ public class PlaybackService extends Service {
         } catch (Exception ignored) { }
     }
 
+    // ---------- virtualizer ----------
+    private void applyVirtualizer() {
+        try {
+            if (virtualizer == null) {
+                virtualizer = new Virtualizer(0, player.getAudioSessionId());
+            }
+            virtualizer.setEnabled(virtOn);
+            if (!virtOn) return;
+            if (!virtualizer.getStrengthSupported()) return;
+            int max = 1000;
+            int value = Math.round(Math.max(0f, Math.min(1f, virtStrength)) * max);
+            virtualizer.setStrength((short) value);
+        } catch (Exception ignored) { }
+    }
+
     // ---------- crossfade ----------
     private int computeNextIndex() {
         if (queue.isEmpty() || repeat == 2) return -1;
@@ -574,6 +600,10 @@ public class PlaybackService extends Service {
             try { equalizer.release(); } catch (Exception ignored) { }
             equalizer = null;
         }
+        if (virtualizer != null) {
+            try { virtualizer.release(); } catch (Exception ignored) { }
+            virtualizer = null;
+        }
         Track t = current();
         if (t != null) {
             try { t.durationMs = player.getDuration(); } catch (Exception ignored) { }
@@ -584,6 +614,7 @@ public class PlaybackService extends Service {
         applyRate();
         applyVolume();
         applyEq();
+        applyVirtualizer();
         try { if (!player.isPlaying()) player.start(); } catch (Exception ignored) { }
         handler.removeCallbacks(ticker);
         handler.post(ticker);
