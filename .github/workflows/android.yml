@@ -90,6 +90,10 @@ jobs:
           text, codes = re.subn(r'(?m)^(\s*versionCode)\s+\d+', r'\g<1> 2', text, count=1)
           text, names = re.subn(r'(?m)^(\s*versionName)\s+"[^"]+"', lambda m: f'{m[1]} "{version}"', text, count=1)
           assert codes == names == 1, 'could not set Android version'
+          # one ABI keeps the preview APK small enough to hand over
+          text += ('\nandroid {\n    defaultConfig {\n        ndk {\n'
+                   "            abiFilters 'arm64-v8a'\n"
+                   '        }\n    }\n}\n')
           gradle.write_text(text)
           # --- AndroidManifest: permissions, service, widget receiver ---
           p = pathlib.Path('android/app/src/main/AndroidManifest.xml')
