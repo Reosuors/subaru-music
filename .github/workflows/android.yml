@@ -72,7 +72,15 @@ jobs:
       # and is copied into the generated project here.
       - name: Inject native playback service, widget and plugin
         run: |
-          cp -r native/android/java/com android/app/src/main/java/
+          # native code goes into the generated package, which differs for the preview app id
+          APPID=$(python3 -c "import json;print(json.load(open('capacitor.config.json'))['appId'])")
+          DEST=android/app/src/main/java/$(echo "$APPID" | tr '.' '/')
+          mkdir -p "$DEST"
+          cp native/android/java/com/reosuors/subarumusic/*.java "$DEST"/
+          if [ "$APPID" != "com.reosuors.subarumusic" ]; then
+            sed -i "s/^package com\.reosuors\.subarumusic;/package $APPID;/" "$DEST"/*.java
+            grep -h '^package' "$DEST"/*.java | sort -u
+          fi
           cp -r native/android/res/layout native/android/res/drawable native/android/res/xml native/android/res/values native/android/res/values-ar android/app/src/main/res/
           python3 - <<'PY'
           import json, pathlib, re
@@ -110,11 +118,11 @@ jobs:
               s = s.replace('<application', add + '    <application', 1)
           components = '''
               <service
-                  android:name="com.reosuors.subarumusic.PlaybackService"
+                  android:name=".PlaybackService"
                   android:exported="false"
                   android:foregroundServiceType="mediaPlayback" />
               <receiver
-                  android:name="com.reosuors.subarumusic.SubaruWidgetProvider"
+                  android:name=".SubaruWidgetProvider"
                   android:exported="true"
                   android:label="Subaru Music">
                   <intent-filter>
@@ -163,11 +171,6 @@ jobs:
           ma = pathlib.Path('android/app/src/main/java/'
                             + appid.replace('.', '/') + '/MainActivity.java')
           src = ma.read_text()
-          if (appid != 'com.reosuors.subarumusic'
-                  and 'import com.reosuors.subarumusic.SubaruNativePlugin;' not in src):
-              src = re.sub(r'(?m)^(package [^\n]+\n)',
-                           r'\1\nimport com.reosuors.subarumusic.SubaruNativePlugin;\n',
-                           src, count=1)
           if 'registerPlugin(SubaruNativePlugin.class)' not in src:
               if 'onCreate' in src:
                   src = re.sub(r'(super\.onCreate\([^;]*\);)',
