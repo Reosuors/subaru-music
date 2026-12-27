@@ -38,6 +38,7 @@ const I18N = {
     favOff:'Removed from favourites', subImported:'Subtitles imported', choosePlaylist:'Choose playlist',
     shufflePlay:'Shuffle play', shufflePlaySub:'Random songs from your whole library',
     scanDevice:'Scan device', scanning:'Scanning your phone…',
+    scanVideos:'Scan for videos', storageFull:'Phone storage is full — covers stay in this session only.', emptyVideoShort:'Watch the videos on your phone here.',
     scanAdded:'found on device', scanDenied:'Permission denied — allow media access to scan',
     scanNone:'No new songs found', scanOfferTitle:'Find your songs',
     scanOfferBody:'Scan your phone and add every song on it to your library?',
@@ -98,6 +99,7 @@ const I18N = {
     favOff:'انشالت من المفضلة', subImported:'انستوردت الترجمة', choosePlaylist:'اختر قائمة',
     shufflePlay:'تشغيل عشوائي', shufflePlaySub:'أغاني عشوائية من مكتبتك كلها',
     scanDevice:'فحص الجهاز', scanning:'جارٍ فحص موبايلك…',
+    scanVideos:'افحص فيديوهات موبايلك', storageFull:'ذاكرة الموبايل ممتلئة — الأغلفة رح تختفي بعد إغلاق التطبيق.', emptyVideoShort:'شوف فيديوهات موبايلك من هون.',
     scanAdded:'انوجدت بالجهاز', scanDenied:'انرفض الإذن — اسمح بالوصول للميديا عشان الفحص',
     scanNone:'ما في أغاني جديدة', scanOfferTitle:'نلاقي أغانيك؟',
     scanOfferBody:'نفحص موبايلك ونضيف كل الأغاني اللي فيه لمكتبتك؟',
@@ -238,16 +240,51 @@ lang = S.settings.lang || 'en';
   if (typeof st.autoRotate !== 'boolean') st.autoRotate = true;
   if (!S.playlists) S.playlists = [];
 })();
+/* Cover art lives in IndexedDB, not in localStorage: base64 covers in the saved
+   state filled the 5 MB quota on big libraries ("Storage full") and made every
+   save() rewrite megabytes, which is what made moving around the app slow. */
+const coverCache = {};
+function pendingCovers() {
+  const out = [];
+  for (const it of [...S.tracks, ...S.videos]) {
+    if (it.coverDataUrl && it.coverDataUrl.startsWith('data:')) out.push(it);
+  }
+  return out;
+}
+function stashCovers() {
+  const list = pendingCovers();
+  list.forEach(it => {
+    coverCache[it.id] = it.coverDataUrl;
+    it.hasCover = true;
+    it.coverDataUrl = '';
+    idb.put('covers', coverCache[it.id], it.id);
+  });
+  return list.length;
+}
 function save() {
+  stashCovers();
   try { localStorage.setItem(LS_KEY, JSON.stringify(S)); }
-  catch (e) { toast('Storage full — cover art may not persist'); }
+  catch (e) {
+    // older builds may have left a bloated state behind: drop what we can and retry once
+    S.tracks.forEach(x => { x.coverDataUrl = ''; });
+    S.videos.forEach(x => { x.coverDataUrl = ''; });
+    try { localStorage.setItem(LS_KEY, JSON.stringify(S)); }
+    catch (e2) { toast(t('storageFull')); }
+  }
+}
+async function hydrateCovers() {
+  try {
+    const map = await idb.entries('covers');
+    Object.assign(coverCache, map || {});
+    if (Object.keys(coverCache).length) renderAll();
+  } catch (e) { /* no covers yet */ }
 }
 const trackById = id => S.tracks.find(x => x.id === id);
 const videoById = id => S.videos.find(x => x.id === id);
 function coverUrl(item) {
   if (!item) return '';
   if (item.artPath) return fileSrc(item.artPath);
-  return item.coverDataUrl || '';
+  return item.coverDataUrl || coverCache[item.id] || '';
 }
 
 /* IndexedDB for web-fallback media blobs */
@@ -256,18 +293,37 @@ const idb = {
   open() {
     return new Promise((res, rej) => {
       if (this.db) return res(this.db);
-      const r = indexedDB.open('subaru-music', 1);
-      r.onupgradeneeded = () => r.result.createObjectStore('media');
+      const r = indexedDB.open('subaru-music', 2);
+      r.onupgradeneeded = () => {
+        const db = r.result;
+        if (!db.objectStoreNames.contains('media')) db.createObjectStore('media');
+        if (!db.objectStoreNames.contains('covers')) db.createObjectStore('covers');
+      };
       r.onsuccess = () => { this.db = r.result; res(this.db); };
       r.onerror = () => rej(r.error);
     });
   },
-  async put(id, blob) {
+  async put(...a) {
+    let store = 'media', blob, id;
+    if (a.length === 3) { store = a[0]; blob = a[1]; id = a[2]; }
+    else { id = a[0]; blob = a[1]; }   // legacy put(id, blob)
     const db = await this.open();
     return new Promise((res, rej) => {
-      const tx = db.transaction('media', 'readwrite');
-      tx.objectStore('media').put(blob, id);
+      const tx = db.transaction(store, 'readwrite');
+      tx.objectStore(store).put(blob, id);
       tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+    });
+  },
+  async entries(store) {
+    const db = await this.open();
+    return new Promise((res, rej) => {
+      const out = {};
+      const rq = db.transaction(store).objectStore(store).openCursor();
+      rq.onsuccess = () => {
+        const c = rq.result;
+        if (c) { out[c.key] = c.value; c.continue(); } else res(out);
+      };
+      rq.onerror = () => rej(rq.error);
     });
   },
   async get(id) {
@@ -794,6 +850,30 @@ function renderLists() {
   });
   $('videoEmpty').classList.toggle('hidden', S.videos.length > 0);
 }
+/* Home: the videos row, so watching something is one tap away */
+function renderHomeVideos() {
+  const row = $('homeVideoRow'), empty = $('homeVideoEmpty');
+  if (!row || !empty) return;
+  row.innerHTML = '';
+  const vids = S.videos.slice(0, 8);
+  vids.forEach(v => {
+    const card = document.createElement('button');
+    card.className = 'videoCard';
+    const cov = coverUrl(v);
+    const res = S.resume[v.id];
+    card.innerHTML =
+      '<div class="videoThumbWrap">' +
+      (cov ? `<img src="${esc(cov)}" alt="">` : '<div class="videoThumbFb">🎬</div>') +
+      '<div class="videoPlayBadge">▶</div>' +
+      `<span class="videoDurBadge">${fmt(v.duration)}</span></div>` +
+      `<div class="videoName">${esc(v.title)}</div>` +
+      `<div class="videoMeta">${res ? '▶ ' + fmt(res) : fmt(v.duration)}</div>`;
+    card.addEventListener('click', () => openVideo(v));
+    row.appendChild(card);
+  });
+  row.classList.toggle('hidden', !vids.length);
+  empty.classList.toggle('hidden', vids.length > 0);
+}
 function renderAll() { renderNowPlaying(); renderProgress(); renderLists(); }
 
 /* ---------------- modal / toast ---------------- */
@@ -1136,6 +1216,11 @@ $('topMoreBtn').addEventListener('click', () => switchScreen('settings'));
 const NAV_PARENT = { explore: 'home', equalizer: 'settings', sleep: 'settings', plview: 'playlist' };
 function switchScreen(name) {
   document.body.classList.toggle('homeVisible', name === 'home');
+  // first visit to the Videos tab on a fresh install: look for the phone's videos
+  if (name === 'explore' && isNative && !S.videos.length && !S.settings.videoScanOffered) {
+    S.settings.videoScanOffered = true; save();
+    scanDevice('video', true);
+  }
   document.querySelectorAll('.screen').forEach(s =>
     s.classList.toggle('active', s.id === 'screen-' + name));
   const navName = NAV_PARENT[name] || name;
@@ -1421,6 +1506,11 @@ video.addEventListener('loadedmetadata', () => {
   renderVideoProgress(); videoStatus(''); startVideo();
 });
 video.addEventListener('error', () => { if (curVideo) videoStatus('videoError'); });
+video.addEventListener('loadedmetadata', () => {
+  if (video.videoWidth && video.videoHeight) {
+    $('videoPlayer').style.setProperty('--vAR', (video.videoWidth / video.videoHeight).toFixed(4));
+  }
+}, { once: true });
 video.addEventListener('timeupdate', () => { renderVideoProgress(); rememberVideo(false); });
 video.addEventListener('seeked', () => rememberVideo(true));
 video.addEventListener('play', () => { syncVideoButtons(); videoStatus(''); showVideoControls(); });
@@ -1603,6 +1693,7 @@ function renderHome() {
   } else {
     lf.classList.add('hidden'); lf.innerHTML = '';
   }
+  renderHomeVideos();
   renderStorageStats();
 }
 function groupModal(type) {
@@ -2295,6 +2386,7 @@ function initUi() {
 (function init() {
   $('installedVersion').textContent = 'v' + installedVersion;
   applyTheme(); applyLang(); buildEq(); renderSleep(); renderSettingsExtras();
+  hydrateCovers();
   switchScreen(S.settings.startScreen || 'home');
   $('vol').value = Math.round(S.settings.volume * 100);
   if (S.lastTrackId && trackById(S.lastTrackId)) {

@@ -97,6 +97,17 @@
       <button id="homePlay" class="heroPlay" aria-label="Play"><svg class="uiIcon" aria-hidden="true"><use href="#i-play"></use></svg></button>
     </section>
 
+    <div class="homeSection" id="secVideos">
+      <div class="sectionHead"><span><svg class="uiIcon" aria-hidden="true"><use href="#i-video"></use></svg> <span data-i18n="videos">Videos</span></span>
+        <button class="seeAll" data-goto="explore"><span data-i18n="seeAll">See All</span> →</button></div>
+      <div id="homeVideoRow" class="videoRow hidden"></div>
+      <div id="homeVideoEmpty" class="glassCard empty hidden">
+        <div class="emptyMoon">🎬</div>
+        <p data-i18n="emptyVideoShort">Watch the videos on your phone here.</p>
+        <button id="scanHomeVideoBtn" class="pill accent">🔍 <span data-i18n="scanVideos">Scan for videos</span></button>
+      </div>
+    </div>
+
     <div id="heroDots" class="heroDots" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
 
     <section id="homeNow" class="card nowBar">
@@ -242,7 +253,8 @@
     </div>
     <div id="videoGrid"></div>
     <div id="videoEmpty" class="empty hidden">
-      <div class="emptyMoon"><svg class="uiIcon"><use href="#i-video"></use></svg></div>
+      <div class="emptyMoon"><svg class="uiIcon"><use href="#i-video"></use></svg>  <button id="scanVideoEmptyBtn" class="pill accent">🔍 <span data-i18n="scanVideos">Scan for videos</span></button>
+      </div>
       <p data-i18n="emptyVideo">No videos yet. Import videos from your phone and watch offline, with subtitle files if you have them.</p>
     </div>
   </section>

@@ -799,3 +799,39 @@ input.vSeek::-moz-range-thumb{width:14px;height:14px;border-radius:50%;backgroun
 .vCircle{background:rgba(14,4,26,.55);border-color:rgba(198,92,255,.30)}
 /* rails: value labels sit under the track like his image */
 .vRail{padding:1.4vmin .6vmin;gap:.7vmin}
+
+/* --- home videos row --- */
+.videoRow{display:flex;gap:12px;overflow-x:auto;padding:2px 0 8px;
+  scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.videoRow .videoCard{flex:0 0 46%;scroll-snap-align:start}
+#homeVideoEmpty{margin-top:4px}
+/* --- speed: skip layout work for rows that are off screen --- */
+.trackRow,.playlistRow,.videoCard{content-visibility:auto;contain-intrinsic-size:auto 78px}
+#libList,#videoGrid,#homeVideoRow{contain:layout style}
+
+/* --- portrait video player: the frame hugs the picture, the rails move to the
+       bottom band instead of floating over the video --- */
+@media (orientation:portrait){
+  #vFrame{
+    inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);
+    width:min(100vw, calc(100vh * var(--vAR, 1.7778)));
+    height:min(100vh, calc(100vw / var(--vAR, 1.7778)));
+    border-radius:1.2vmin;
+  }
+  /* rails sit in the black band just under the picture, never over the video
+     and never on top of the seek row */
+  .vRail{
+    top:calc(50% + min(50vh, 50vw / var(--vAR, 1.7778)) + 12px);
+    bottom:auto;transform:none;flex-direction:row;align-items:center;
+    width:auto;max-width:46vw;padding:.6vmin 1.2vmin;gap:1vmin;
+  }
+  #vBrightRail{left:2vmin;right:auto}
+  #vVolRail{right:2vmin;left:auto}
+  input.vRailRange{writing-mode:horizontal-tb;direction:ltr;width:22vw;height:3vmin}
+  .vRailVal{display:none}
+}
+
+/* brightness and volume rails fade out with the rest of the controls, so nothing
+   floats over the picture while watching */
+.vRail{transition:opacity .3s ease}
+#videoPlayer.controlsHidden .vRail{opacity:0;pointer-events:none}
